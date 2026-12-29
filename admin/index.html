@@ -51,6 +51,10 @@
             Pedidos
             <span id="nav-orders-badge" class="nav-badge hidden">0</span>
           </button>
+          <button type="button" class="nav-btn" data-tab="calendar">
+            Calendario
+            <span id="nav-calendar-badge" class="nav-badge nav-badge--sage hidden">0</span>
+          </button>
           <button type="button" class="nav-btn" data-tab="products">
             Productos y Stock
           </button>
@@ -84,8 +88,11 @@
             <h1 id="page-title" class="topbar__title">Dashboard</h1>
           </div>
           <div class="topbar__actions">
+            <button type="button" id="topbar-new-order-btn" class="btn btn--primary">
+              + Nuevo pedido
+            </button>
             <button type="button" id="refresh-btn" class="btn btn--outline">
-              Actualizar datos
+              Actualizar
             </button>
           </div>
         </header>
@@ -149,8 +156,66 @@
             <select id="orders-status-filter" class="input input--select">
               <option value="all">Todos los estados</option>
             </select>
+            <button type="button" id="new-manual-order-btn" class="btn btn--primary">
+              + Nuevo pedido manual
+            </button>
           </div>
           <div id="orders-list" class="orders-list"></div>
+        </section>
+
+        <!-- TAB 2B: CALENDARIO DE PRODUCCIÓN Y ENTREGAS -->
+        <section id="tab-calendar" class="tab-panel hidden">
+          <div class="calendar-layout">
+            <div class="card">
+              <div class="calendar-head">
+                <div>
+                  <h2 id="calendar-month-label" class="calendar-month-title">Diciembre 2026</h2>
+                  <div class="calendar-legend">
+                    <span class="cal-chip cal-chip--prod">Producción</span>
+                    <span class="cal-chip cal-chip--delivery">Entrega / Envío</span>
+                  </div>
+                </div>
+                <div class="calendar-nav">
+                  <button type="button" id="cal-prev-btn" class="btn btn--outline btn--sm">← Anterior</button>
+                  <button type="button" id="cal-today-btn" class="btn btn--outline btn--sm">Hoy</button>
+                  <button type="button" id="cal-next-btn" class="btn btn--outline btn--sm">Siguiente →</button>
+                </div>
+              </div>
+
+              <div class="calendar-weekdays">
+                <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+              </div>
+              <div id="calendar-grid" class="calendar-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__head">
+                <h2 id="calendar-day-title">Agenda del día</h2>
+                <button type="button" id="cal-new-order-btn" class="btn btn--outline btn--sm">
+                  + Agendar pedido
+                </button>
+              </div>
+              <div id="calendar-day-detail"></div>
+            </div>
+          </div>
+
+          <div class="dashboard-cols" style="margin-top: 20px">
+            <div class="card">
+              <div class="card__head">
+                <h2>Próxima producción y entregas</h2>
+                <span class="muted">Orden cronológico</span>
+              </div>
+              <div id="calendar-upcoming"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__head">
+                <h2>Pedidos activos sin fecha asignada</h2>
+                <span class="muted">Pendientes de agendar</span>
+              </div>
+              <div id="calendar-unscheduled"></div>
+            </div>
+          </div>
         </section>
 
         <!-- TAB 3: PRODUCTOS Y STOCK -->
@@ -375,6 +440,147 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <!-- MODAL NUEVO PEDIDO MANUAL -->
+    <div id="manual-order-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-card--wide">
+        <div class="modal-card__head">
+          <h2>Registrar nuevo pedido manual</h2>
+          <button type="button" id="close-manual-order-modal" class="icon-btn" aria-label="Cerrar">✕</button>
+        </div>
+
+        <form id="manual-order-form" class="modal-card__body">
+          <p class="muted small" style="margin: 0">
+            Registra pedidos que llegaron por Instagram DM, WhatsApp o en persona para llevar todo en un solo lugar con folio UCQV y fechas de producción/entrega.
+          </p>
+
+          <!-- Productos del pedido -->
+          <div class="manual-box">
+            <p class="order-card__section-title">1. Productos del pedido</p>
+            <div class="manual-add-row">
+              <select id="mo-product-select" class="input"></select>
+              <input id="mo-product-qty" type="number" min="1" value="1" class="input" style="max-width: 82px" />
+              <button type="button" id="mo-add-catalog-item" class="btn btn--outline btn--sm">
+                + Agregar
+              </button>
+            </div>
+
+            <div class="manual-custom-row">
+              <input id="mo-custom-name" type="text" class="input" placeholder="O agrega un detalle personalizado (ej. Rosario especial...)" />
+              <input id="mo-custom-price" type="number" min="0" step="1" class="input" placeholder="Precio ($)" style="max-width: 115px" />
+              <input id="mo-custom-qty" type="number" min="1" value="1" class="input" style="max-width: 72px" />
+              <button type="button" id="mo-add-custom-item" class="btn btn--outline btn--sm">
+                + Especial
+              </button>
+            </div>
+
+            <div id="mo-items-list" class="manual-items-list"></div>
+            <div class="status-row" style="margin-top: 8px">
+              <strong>Subtotal productos</strong>
+              <strong id="mo-subtotal">$0</strong>
+            </div>
+          </div>
+
+          <!-- Datos del cliente -->
+          <div class="manual-box">
+            <p class="order-card__section-title">2. Datos de la clienta</p>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Nombre *</span>
+                <input id="mo-name" type="text" class="input" placeholder="Nombre de la clienta" required />
+              </label>
+              <label class="field">
+                <span>Origen del pedido</span>
+                <select id="mo-source" class="input">
+                  <option value="instagram">Instagram DM</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="presencial">En persona / Evento</option>
+                  <option value="catalogo">Catálogo web</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-grid-3" style="margin-top: 10px">
+              <label class="field">
+                <span>Teléfono</span>
+                <input id="mo-phone" type="tel" class="input" placeholder="449 123 4567" />
+              </label>
+              <label class="field">
+                <span>Instagram</span>
+                <input id="mo-instagram" type="text" class="input" placeholder="@usuario" />
+              </label>
+              <label class="field">
+                <span>Correo</span>
+                <input id="mo-email" type="email" class="input" placeholder="correo@ejemplo.com" />
+              </label>
+            </div>
+            <div class="form-grid-2" style="margin-top: 10px">
+              <label class="field">
+                <span>Ciudad / Estado</span>
+                <input id="mo-city" type="text" class="input" placeholder="Ej. Aguascalientes, Ags." />
+              </label>
+              <label class="field">
+                <span>Personalización</span>
+                <input id="mo-customization" type="text" class="input" placeholder="Inicial, medalla, dedicatoria..." />
+              </label>
+            </div>
+            <label class="field" style="margin-top: 10px">
+              <span>Notas del cliente</span>
+              <input id="mo-notes" type="text" class="input" placeholder="Detalles extra solicitados" />
+            </label>
+          </div>
+
+          <!-- Acuerdo, estado y calendario -->
+          <div class="manual-box">
+            <p class="order-card__section-title">3. Estado y calendario de producción / entrega</p>
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Estado actual</span>
+                <select id="mo-status" class="input"></select>
+              </label>
+              <label class="field">
+                <span>Costo de envío (MXN)</span>
+                <input id="mo-shipping" type="number" min="0" step="1" class="input" placeholder="Por confirmar" />
+              </label>
+              <label class="field">
+                <span>Modalidad de entrega</span>
+                <select id="mo-delivery-method" class="input"></select>
+              </label>
+            </div>
+            <div class="form-grid-3" style="margin-top: 10px">
+              <label class="field">
+                <span>Fecha de producción</span>
+                <input id="mo-prod-date" type="date" class="input" />
+              </label>
+              <label class="field">
+                <span>Fecha de entrega</span>
+                <input id="mo-delivery-date" type="date" class="input" />
+              </label>
+              <label class="field">
+                <span>Hora / ventana</span>
+                <input id="mo-delivery-time" type="text" class="input" placeholder="Ej. 4:00 pm / Mañana" />
+              </label>
+            </div>
+            <label class="field" style="margin-top: 10px">
+              <span>Notas internas UCQV (pago, guía, dirección)</span>
+              <input id="mo-owner-notes" type="text" class="input" placeholder="Ej. Anticipo recibido · Punto de entrega centro" />
+            </label>
+            <label class="checkbox-row" style="margin-top: 10px">
+              <input id="mo-notify-telegram" type="checkbox" />
+              <span>Enviar también una copia de aviso a mi Telegram</span>
+            </label>
+          </div>
+
+          <div class="modal-card__footer">
+            <button type="button" id="cancel-manual-order-btn" class="btn btn--outline">
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn--primary">
+              Guardar pedido
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- MODAL CREAR / EDITAR PRODUCTO -->

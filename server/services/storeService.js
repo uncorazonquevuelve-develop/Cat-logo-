@@ -126,17 +126,48 @@ function normalizeHandle(value) {
   return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
 }
 
-export function createOrUpdateOrder({ items, customer, existingFolio = null }) {
+export const DELIVERY_METHODS = [
+  { key: 'por_confirmar', label: 'Por confirmar' },
+  { key: 'envio', label: 'Envío por paquetería' },
+  { key: 'entrega_personal', label: 'Entrega personal' },
+  { key: 'punto_entrega', label: 'Punto de entrega' },
+];
+
+export const ORDER_SOURCES = [
+  { key: 'catalogo', label: 'Catálogo web' },
+  { key: 'instagram', label: 'Instagram DM' },
+  { key: 'whatsapp', label: 'WhatsApp' },
+  { key: 'presencial', label: 'En persona / Evento' },
+];
+
+function sanitizeDateString(value) {
+  const str = String(value || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(str) ? str : '';
+}
+
+export function createOrUpdateOrder({
+  items,
+  customer,
+  existingFolio = null,
+  source = 'catalogo',
+  status = ORDER_STATUS_KEYS.GENERATED,
+  shippingCost = null,
+  productionDate = '',
+  deliveryDate = '',
+  deliveryTime = '',
+  deliveryMethod = 'por_confirmar',
+  ownerNotes = '',
+}) {
   const store = readStore();
   const nowIso = new Date().toISOString();
 
   const normalizedItems = (Array.isArray(items) ? items : []).map((item) => {
     const qty = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
-    const price = Number(item.price) || 0;
+    const price = Math.max(0, Number(item.price) || 0);
     return {
-      id: String(item.id || ''),
-      code: String(item.code || ''),
-      name: String(item.name || 'Producto'),
+      id: String(item.id || `custom-${Date.now().toString(36)}`),
+      code: String(item.code || 'PERSONALIZADO').trim(),
+      name: String(item.name || 'Producto').trim(),
       price,
       quantity: qty,
       lineSubtotal: price * qty,
@@ -170,6 +201,10 @@ export function createOrUpdateOrder({ items, customer, existingFolio = null }) {
         items: normalizedItems,
         totalQuantity,
         subtotal,
+        finalTotal:
+          current.shippingCost !== null && current.shippingCost !== undefined
+            ? subtotal + current.shippingCost
+            : current.finalTotal,
         customer: normalizedCustomer,
       };
       store.orders[existingIndex] = updated;
@@ -183,20 +218,39 @@ export function createOrUpdateOrder({ items, customer, existingFolio = null }) {
   store.folioCounter = nextCounter;
   const folio = formatFolio(nextCounter);
 
+  const validStatusKeys = new Set(ORDER_STATUSES.map((s) => s.key));
+  const safeStatus = validStatusKeys.has(status)
+    ? status
+    : ORDER_STATUS_KEYS.GENERATED;
+
+  const parsedShipping =
+    shippingCost === '' || shippingCost === null || shippingCost === undefined
+      ? null
+      : Number(shippingCost);
+  const safeShipping = Number.isFinite(parsedShipping) ? parsedShipping : null;
+
   const newOrder = {
     folio,
+    source: ORDER_SOURCES.some((s) => s.key === source) ? source : 'catalogo',
     createdAt: nowIso,
     updatedAt: null,
     formattedDate: formatOrderDate(nowIso),
-    status: ORDER_STATUS_KEYS.GENERATED,
+    status: safeStatus,
     items: normalizedItems,
     totalQuantity,
     subtotal,
-    shippingStatus: 'Por confirmar',
-    finalTotalStatus: 'Por confirmar',
-    shippingCost: null,
-    finalTotal: null,
-    ownerNotes: '',
+    shippingStatus: safeShipping !== null ? `$${safeShipping}` : 'Por confirmar',
+    finalTotalStatus:
+      safeShipping !== null ? `$${subtotal + safeShipping}` : 'Por confirmar',
+    shippingCost: safeShipping,
+    finalTotal: safeShipping !== null ? subtotal + safeShipping : null,
+    productionDate: sanitizeDateString(productionDate),
+    deliveryDate: sanitizeDateString(deliveryDate),
+    deliveryTime: String(deliveryTime || '').trim(),
+    deliveryMethod: DELIVERY_METHODS.some((m) => m.key === deliveryMethod)
+      ? deliveryMethod
+      : 'por_confirmar',
+    ownerNotes: String(ownerNotes || '').trim(),
     customer: normalizedCustomer,
   };
 
@@ -218,24 +272,52 @@ export function updateOrderAdmin(folio, patch) {
       ? patch.status
       : current.status;
 
-  const shippingCost =
-    patch.shippingCost === '' || patch.shippingCost === null || patch.shippingCost === undefined
-      ? current.shippingCost
-      : Number(patch.shippingCost);
+  let nextShippingCost = current.shippingCost;
+  if ('shippingCost' in patch) {
+    if (patch.shippingCost === '' || patch.shippingCost === null) {
+      nextShippingCost = null;
+    } else if (Number.isFinite(Number(patch.shippingCost))) {
+      nextShippingCost = Number(patch.shippingCost);
+    }
+  }
 
   const computedFinalTotal =
-    Number.isFinite(shippingCost) && shippingCost !== null
-      ? current.subtotal + shippingCost
-      : current.finalTotal;
+    nextShippingCost !== null && nextShippingCost !== undefined
+      ? current.subtotal + nextShippingCost
+      : null;
 
   const updated = {
     ...current,
     status: nextStatus,
-    shippingCost: Number.isFinite(shippingCost) ? shippingCost : null,
+    source:
+      patch.source && ORDER_SOURCES.some((s) => s.key === patch.source)
+        ? patch.source
+        : current.source || 'catalogo',
+    shippingCost: nextShippingCost,
     finalTotal:
-      patch.finalTotal !== undefined && patch.finalTotal !== '' && patch.finalTotal !== null
+      patch.finalTotal !== undefined &&
+      patch.finalTotal !== '' &&
+      patch.finalTotal !== null &&
+      Number.isFinite(Number(patch.finalTotal))
         ? Number(patch.finalTotal)
         : computedFinalTotal,
+    productionDate:
+      patch.productionDate !== undefined
+        ? sanitizeDateString(patch.productionDate)
+        : current.productionDate || '',
+    deliveryDate:
+      patch.deliveryDate !== undefined
+        ? sanitizeDateString(patch.deliveryDate)
+        : current.deliveryDate || '',
+    deliveryTime:
+      patch.deliveryTime !== undefined
+        ? String(patch.deliveryTime || '').trim()
+        : current.deliveryTime || '',
+    deliveryMethod:
+      patch.deliveryMethod &&
+      DELIVERY_METHODS.some((m) => m.key === patch.deliveryMethod)
+        ? patch.deliveryMethod
+        : current.deliveryMethod || 'por_confirmar',
     ownerNotes:
       patch.ownerNotes !== undefined
         ? String(patch.ownerNotes)
@@ -440,6 +522,12 @@ export function getDashboardStats() {
     count: statusCounts[status.key] || 0,
   }));
 
+  const scheduledDeliveriesCount = orders.filter(
+    (o) =>
+      (o.deliveryDate || o.productionDate) &&
+      o.status !== ORDER_STATUS_KEYS.DELIVERED
+  ).length;
+
   return {
     summary: {
       totalOrders: orders.length,
@@ -450,6 +538,7 @@ export function getDashboardStats() {
       totalItemsRequested,
       totalProducts: store.products.length,
       outOfStockCount: store.products.filter((p) => !p.available || (Number(p.stock) || 0) === 0).length,
+      scheduledDeliveriesCount,
     },
     topProducts,
     statusBreakdown,

@@ -4,6 +4,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT_DIR, SERVER_CONFIG } from './config/env.js';
 import {
+  DELIVERY_METHODS,
+  ORDER_SOURCES,
   UPLOADS_DIR,
   createOrUpdateOrder,
   deleteOrderAdmin,
@@ -219,7 +221,40 @@ export function createAdminServer() {
           return sendJson(res, 200, {
             orders: store.orders,
             statuses: ORDER_STATUSES,
+            deliveryMethods: DELIVERY_METHODS,
+            orderSources: ORDER_SOURCES,
           });
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/orders') {
+          const body = await readJsonBody(req);
+          if (!Array.isArray(body.items) || body.items.length === 0) {
+            return sendJson(res, 400, {
+              error: 'Agrega al menos un producto para crear el pedido.',
+            });
+          }
+          if (!body.customer || !String(body.customer.name || '').trim()) {
+            return sendJson(res, 400, {
+              error: 'Escribe el nombre de la clienta para registrar el pedido.',
+            });
+          }
+          const { order } = createOrUpdateOrder({
+            items: body.items,
+            customer: body.customer,
+            source: body.source || 'instagram',
+            status: body.status || 'pedido_recibido',
+            shippingCost: body.shippingCost,
+            productionDate: body.productionDate || '',
+            deliveryDate: body.deliveryDate || '',
+            deliveryTime: body.deliveryTime || '',
+            deliveryMethod: body.deliveryMethod || 'por_confirmar',
+            ownerNotes: body.ownerNotes || '',
+          });
+          let telegramResult = { sent: false, reason: 'skipped_manual' };
+          if (body.notifyTelegram) {
+            telegramResult = await sendOrderAlert(order, { isUpdate: false });
+          }
+          return sendJson(res, 201, { order, telegram: telegramResult });
         }
 
         if (method === 'PATCH' && pathname.startsWith('/api/admin/orders/')) {

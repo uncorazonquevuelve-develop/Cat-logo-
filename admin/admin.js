@@ -1,6 +1,18 @@
 /* ==========================================================================
  * LÓGICA DEL PANEL PRIVADO — UN CORAZÓN QUE VUELVE (UCQV)
+ * Dashboard, Pedidos (web y manuales), Calendario de producción y entregas,
+ * Productos/Stock, Categorías/Portada/Nosotros y Bot de Telegram.
  * ========================================================================== */
+
+function getTodayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+const todayDate = new Date();
 
 const state = {
   tab: 'dashboard',
@@ -8,16 +20,33 @@ const state = {
   dashboard: null,
   orders: [],
   statuses: [],
+  deliveryMethods: [
+    { key: 'por_confirmar', label: 'Por confirmar' },
+    { key: 'envio', label: 'Envío por paquetería' },
+    { key: 'entrega_personal', label: 'Entrega personal' },
+    { key: 'punto_entrega', label: 'Punto de entrega' },
+  ],
+  orderSources: [
+    { key: 'catalogo', label: 'Catálogo web' },
+    { key: 'instagram', label: 'Instagram DM' },
+    { key: 'whatsapp', label: 'WhatsApp' },
+    { key: 'presencial', label: 'En persona / Evento' },
+  ],
   catalog: { products: [], categories: [], hero: {}, about: {} },
   telegram: {},
   draftCategories: [],
   heroImage: '',
   aboutImage: '',
+  manualOrderItems: [],
+  calYear: todayDate.getFullYear(),
+  calMonth: todayDate.getMonth(), // 0-11
+  selectedDate: getTodayIso(),
 };
 
 const TAB_TITLES = {
   dashboard: 'Dashboard',
-  orders: 'Pedidos recibidos',
+  orders: 'Pedidos recibidos y manuales',
+  calendar: 'Calendario de producción y entregas',
   products: 'Productos y Stock',
   site: 'Categorías, Inicio y Nosotros',
   telegram: 'Bot de Telegram',
@@ -26,6 +55,28 @@ const TAB_TITLES = {
 function formatMXN(value) {
   const num = Number(value) || 0;
   return `$${num.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+}
+
+function formatShortDate(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(y, m - 1, d));
+}
+
+function formatLongDate(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Intl.DateTimeFormat('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
 }
 
 function escapeHtml(str) {
@@ -37,13 +88,17 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function getLabel(list, key, fallback = '') {
+  return list.find((item) => item.key === key)?.label || fallback || key;
+}
+
 let toastTimer = null;
 function showToast(message) {
   const el = document.getElementById('toast');
   el.textContent = message;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
 }
 
 async function api(path, options = {}) {
@@ -55,10 +110,7 @@ async function api(path, options = {}) {
     headers['X-Admin-Password'] = state.password;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-  });
+  const res = await fetch(path, { ...options, headers });
 
   if (res.status === 401) {
     showAuthGate('Contraseña incorrecta. Intenta de nuevo.');
@@ -120,30 +172,46 @@ async function loadAllData() {
   state.dashboard = dashboard;
   state.orders = ordersRes.orders || [];
   state.statuses = ordersRes.statuses || dashboard.statuses || [];
+  if (Array.isArray(ordersRes.deliveryMethods)) {
+    state.deliveryMethods = ordersRes.deliveryMethods;
+  }
+  if (Array.isArray(ordersRes.orderSources)) {
+    state.orderSources = ordersRes.orderSources;
+  }
   state.catalog = catalog;
   state.telegram = telegram;
   state.draftCategories = (catalog.categories || []).filter((c) => c.id !== 'todos');
   state.heroImage = catalog.hero?.image || '/assets/products/hero-collection.jpg';
   state.aboutImage = catalog.about?.image || '/assets/products/detalle-cajita.jpg';
 
-  updateOrdersBadge();
+  updateSidebarBadges();
   renderDashboard();
   renderOrdersFilters();
   renderOrders();
+  renderCalendar();
   renderProductsFilters();
   renderProducts();
   renderSiteEditor();
   renderTelegram();
 }
 
-function updateOrdersBadge() {
+function updateSidebarBadges() {
   const pending = state.dashboard?.summary?.pendingOrdersCount || 0;
-  const badge = document.getElementById('nav-orders-badge');
+  const ordersBadge = document.getElementById('nav-orders-badge');
   if (pending > 0) {
-    badge.textContent = String(pending);
-    badge.classList.remove('hidden');
+    ordersBadge.textContent = String(pending);
+    ordersBadge.classList.remove('hidden');
   } else {
-    badge.classList.add('hidden');
+    ordersBadge.classList.add('hidden');
+  }
+
+  const scheduled = state.dashboard?.summary?.scheduledDeliveriesCount || 0;
+  const calBadge = document.getElementById('nav-calendar-badge');
+  if (scheduled > 0) {
+    calBadge.textContent = String(scheduled);
+    calBadge.classList.remove('hidden');
+  } else {
+    calBadge.classList.add('hidden');
   }
 }
 
@@ -170,7 +238,7 @@ function renderDashboard() {
     <div class="kpi-card">
       <p class="kpi-card__label">Pagados / en proceso</p>
       <p class="kpi-card__value">${s.paidOrCompletedCount}</p>
-      <p class="kpi-card__sub">Confirmados y cerrados</p>
+      <p class="kpi-card__sub">${s.scheduledDeliveriesCount || 0} agendados en calendario</p>
     </div>
     <div class="kpi-card">
       <p class="kpi-card__label">Ingresos confirmados</p>
@@ -184,10 +252,9 @@ function renderDashboard() {
     </div>
   `;
 
-  // Lo más pedido
   const topEl = document.getElementById('dashboard-top-products');
   if (!d.topProducts || d.topProducts.length === 0) {
-    topEl.innerHTML = `<p class="muted">Cuando lleguen los primeros pedidos, aquí verás los productos más solicitados.</p>`;
+    topEl.innerHTML = `<p class="muted">Cuando lleguen o registres tus primeros pedidos, aquí verás los productos más solicitados.</p>`;
   } else {
     const maxUnits = Math.max(...d.topProducts.map((p) => p.units), 1);
     topEl.innerHTML = `
@@ -214,7 +281,6 @@ function renderDashboard() {
     `;
   }
 
-  // Estados
   document.getElementById('dashboard-statuses').innerHTML = d.statusBreakdown
     .map(
       (st) => `
@@ -226,23 +292,24 @@ function renderDashboard() {
     )
     .join('');
 
-  // Recientes
   const recentEl = document.getElementById('dashboard-recent-orders');
   if (!d.recentOrders || d.recentOrders.length === 0) {
-    recentEl.innerHTML = `<p class="muted">Todavía no hay pedidos registrados. Haz un pedido de prueba en el catálogo público para verlo aparecer aquí al instante.</p>`;
+    recentEl.innerHTML = `<p class="muted">Todavía no hay pedidos registrados. Puedes crear uno manual con <strong>+ Nuevo pedido</strong> o probar desde el catálogo público.</p>`;
   } else {
     recentEl.innerHTML = d.recentOrders
       .map((order) => {
-        const statusLabel =
-          state.statuses.find((st) => st.key === order.status)?.label || order.status;
+        const statusLabel = getLabel(state.statuses, order.status);
         return `
           <div class="status-row">
             <div>
               <strong>#${escapeHtml(order.folio)}</strong> · ${escapeHtml(order.customer.name)}
-              <div class="muted small">${escapeHtml(order.formattedDate)} · ${order.totalQuantity} pzas</div>
+              <div class="muted small">
+                ${escapeHtml(order.formattedDate)} · ${order.totalQuantity} pzas
+                ${order.deliveryDate ? `· Entrega: ${escapeHtml(formatShortDate(order.deliveryDate))}` : ''}
+              </div>
             </div>
             <div style="text-align: right">
-              <div><strong>${formatMXN(order.subtotal)}</strong></div>
+              <div><strong>${formatMXN(order.finalTotal ?? order.subtotal)}</strong></div>
               <span class="pill">${escapeHtml(statusLabel)}</span>
             </div>
           </div>
@@ -251,7 +318,6 @@ function renderDashboard() {
       .join('');
   }
 
-  // Stock bajo
   const stockEl = document.getElementById('dashboard-low-stock');
   if (!d.lowStockProducts || d.lowStockProducts.length === 0) {
     stockEl.innerHTML = `<p class="muted">Todos tus productos tienen buen nivel de stock.</p>`;
@@ -311,6 +377,7 @@ function renderOrders() {
       order.customer?.phone,
       order.customer?.email,
       order.customer?.city,
+      order.source,
     ]
       .join(' ')
       .toLowerCase();
@@ -319,14 +386,19 @@ function renderOrders() {
 
   const container = document.getElementById('orders-list');
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="card"><p class="muted">No hay pedidos que coincidan con este filtro.</p></div>`;
+    container.innerHTML = `<div class="card"><p class="muted">No hay pedidos que coincidan con este filtro. Puedes registrar uno con <strong>+ Nuevo pedido manual</strong>.</p></div>`;
     return;
   }
 
   container.innerHTML = filtered
     .map((order) => {
-      const statusLabel =
-        state.statuses.find((st) => st.key === order.status)?.label || order.status;
+      const statusLabel = getLabel(state.statuses, order.status);
+      const sourceLabel = getLabel(state.orderSources, order.source || 'catalogo', 'Catálogo web');
+      const deliveryMethodLabel = getLabel(
+        state.deliveryMethods,
+        order.deliveryMethod || 'por_confirmar',
+        'Por confirmar'
+      );
       const igClean = (order.customer?.instagram || '').replace(/^@/, '');
       const igHref = igClean ? `https://www.instagram.com/${encodeURIComponent(igClean)}/` : '';
 
@@ -335,7 +407,19 @@ function renderOrders() {
           <div class="order-card__head">
             <div>
               <h3 class="order-card__folio">Pedido #${escapeHtml(order.folio)}</h3>
-              <span class="muted small">${escapeHtml(order.formattedDate)}</span>
+              <span class="muted small">${escapeHtml(order.formattedDate)} · Origen: ${escapeHtml(sourceLabel)}</span>
+              <div class="order-schedule-pills">
+                ${
+                  order.productionDate
+                    ? `<span class="cal-chip cal-chip--prod">Producción: ${escapeHtml(formatShortDate(order.productionDate))}</span>`
+                    : ''
+                }
+                ${
+                  order.deliveryDate
+                    ? `<span class="cal-chip cal-chip--delivery">Entrega: ${escapeHtml(formatShortDate(order.deliveryDate))}${order.deliveryTime ? ` · ${escapeHtml(order.deliveryTime)}` : ''} · ${escapeHtml(deliveryMethodLabel)}</span>`
+                    : ''
+                }
+              </div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <span class="pill ${getStatusPillClass(order.status)}">${escapeHtml(statusLabel)}</span>
@@ -379,7 +463,7 @@ function renderOrders() {
             </div>
 
             <div>
-              <p class="order-card__section-title">Datos de contacto (por si no te escribió por DM)</p>
+              <p class="order-card__section-title">Datos de contacto</p>
               <div class="order-card__contact">
                 <span><strong>Nombre:</strong> ${escapeHtml(order.customer?.name)}</span>
                 ${order.customer?.phone ? `<span><strong>Teléfono:</strong> ${escapeHtml(order.customer.phone)}</span>` : ''}
@@ -394,6 +478,38 @@ function renderOrders() {
                 ${order.customer?.notes ? `<span><strong>Notas cliente:</strong> ${escapeHtml(order.customer.notes)}</span>` : ''}
               </div>
             </div>
+          </div>
+
+          <!-- Programación de producción y entrega -->
+          <div class="order-card__schedule-grid">
+            <label class="field">
+              <span>Fecha de producción</span>
+              <input type="date" class="input js-order-prod-date" value="${escapeHtml(order.productionDate || '')}" />
+            </label>
+            <label class="field">
+              <span>Fecha de entrega</span>
+              <input type="date" class="input js-order-delivery-date" value="${escapeHtml(order.deliveryDate || '')}" />
+            </label>
+            <label class="field">
+              <span>Modalidad de entrega</span>
+              <select class="input js-order-delivery-method">
+                ${state.deliveryMethods
+                  .map(
+                    (m) =>
+                      `<option value="${escapeHtml(m.key)}" ${m.key === (order.deliveryMethod || 'por_confirmar') ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </label>
+            <label class="field">
+              <span>Hora / horario</span>
+              <input
+                type="text"
+                class="input js-order-delivery-time"
+                placeholder="Ej. 4:00 pm"
+                value="${escapeHtml(order.deliveryTime || '')}"
+              />
+            </label>
           </div>
 
           <div class="order-card__controls">
@@ -422,7 +538,7 @@ function renderOrders() {
             </label>
 
             <label class="field">
-              <span>Notas internas UCQV (guía, pago, etc.)</span>
+              <span>Notas internas UCQV (pago, guía, dirección)</span>
               <input
                 type="text"
                 class="input js-order-notes"
@@ -438,6 +554,283 @@ function renderOrders() {
         </article>
       `;
     })
+    .join('');
+}
+
+// ============================================================================
+// RENDER: CALENDARIO DE PRODUCCIÓN Y ENTREGAS
+// ============================================================================
+
+function collectCalendarEvents() {
+  const eventsByDate = new Map();
+
+  function addEvent(dateStr, event) {
+    if (!dateStr) return;
+    if (!eventsByDate.has(dateStr)) eventsByDate.set(dateStr, []);
+    eventsByDate.get(dateStr).push(event);
+  }
+
+  for (const order of state.orders) {
+    if (order.productionDate) {
+      addEvent(order.productionDate, {
+        type: 'prod',
+        date: order.productionDate,
+        order,
+      });
+    }
+    if (order.deliveryDate) {
+      addEvent(order.deliveryDate, {
+        type: 'delivery',
+        date: order.deliveryDate,
+        order,
+      });
+    }
+  }
+
+  return eventsByDate;
+}
+
+function renderCalendar() {
+  const monthLabel = new Intl.DateTimeFormat('es-MX', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(state.calYear, state.calMonth, 1));
+  document.getElementById('calendar-month-label').textContent = monthLabel;
+
+  const eventsByDate = collectCalendarEvents();
+  const todayIso = getTodayIso();
+
+  const firstDay = new Date(state.calYear, state.calMonth, 1);
+  // Lunes = 0 ... Domingo = 6
+  const startOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+
+  const cells = [];
+  for (let i = 0; i < startOffset; i += 1) {
+    cells.push('<div class="cal-cell cal-cell--empty"></div>');
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const events = eventsByDate.get(iso) || [];
+    const classes = ['cal-cell'];
+    if (iso === todayIso) classes.push('cal-cell--today');
+    if (iso === state.selectedDate) classes.push('cal-cell--selected');
+
+    const chipsHtml = events
+      .slice(0, 3)
+      .map(
+        (ev) => `
+        <span class="cal-chip ${ev.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
+          ${ev.type === 'prod' ? 'Prod' : 'Entrega'} · #${escapeHtml(ev.order.folio)}
+        </span>
+      `
+      )
+      .join('');
+    const moreHtml =
+      events.length > 3 ? `<span class="muted small">+${events.length - 3} más</span>` : '';
+
+    cells.push(`
+      <button type="button" class="${classes.join(' ')}" data-cal-date="${iso}">
+        <span class="cal-cell__num">${day}</span>
+        ${chipsHtml}
+        ${moreHtml}
+      </button>
+    `);
+  }
+
+  document.getElementById('calendar-grid').innerHTML = cells.join('');
+  renderCalendarDayDetail(eventsByDate);
+  renderCalendarLists();
+}
+
+function renderCalendarDayDetail(eventsByDate) {
+  const iso = state.selectedDate;
+  document.getElementById('calendar-day-title').textContent = iso
+    ? formatLongDate(iso)
+    : 'Agenda del día';
+
+  const events = eventsByDate.get(iso) || [];
+  const container = document.getElementById('calendar-day-detail');
+
+  if (events.length === 0) {
+    container.innerHTML = `<p class="muted">No hay producción ni entregas programadas para este día. Puedes asignar esta fecha desde <strong>Pedidos</strong> o crear un pedido nuevo.</p>`;
+    return;
+  }
+
+  container.innerHTML = events
+    .map((ev) => {
+      const o = ev.order;
+      const statusLabel = getLabel(state.statuses, o.status);
+      const deliveryLabel = getLabel(state.deliveryMethods, o.deliveryMethod || 'por_confirmar');
+      return `
+        <div class="cal-agenda-card" data-cal-folio="${escapeHtml(o.folio)}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <span class="cal-chip ${ev.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
+              ${ev.type === 'prod' ? 'Producción / Preparación' : `Entrega · ${deliveryLabel}`}
+            </span>
+            <span class="pill ${getStatusPillClass(o.status)}">${escapeHtml(statusLabel)}</span>
+          </div>
+          <strong>#${escapeHtml(o.folio)} · ${escapeHtml(o.customer?.name)}</strong>
+          ${ev.type === 'delivery' && o.deliveryTime ? `<div class="muted small">Horario: ${escapeHtml(o.deliveryTime)}</div>` : ''}
+          <ul class="order-card__items" style="margin: 8px 0;">
+            ${(o.items || [])
+              .map((it) => `<li><span>${it.quantity} × ${escapeHtml(it.name)}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`)
+              .join('')}
+          </ul>
+          ${o.customer?.customization ? `<div class="small"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
+          ${o.ownerNotes ? `<div class="small muted"><strong>Nota UCQV:</strong> ${escapeHtml(o.ownerNotes)}</div>` : ''}
+          <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
+            <select class="input js-cal-status" style="padding:6px 8px; font-size:0.8rem;">
+              ${state.statuses
+                .map((st) => `<option value="${escapeHtml(st.key)}" ${st.key === o.status ? 'selected' : ''}>${escapeHtml(st.label)}</option>`)
+                .join('')}
+            </select>
+            <button type="button" class="btn btn--primary btn--sm js-cal-save-status">
+              Actualizar
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderCalendarLists() {
+  const todayIso = getTodayIso();
+  const upcoming = [];
+
+  for (const order of state.orders) {
+    if (order.status === 'entregado') continue;
+    if (order.productionDate) {
+      upcoming.push({ date: order.productionDate, type: 'prod', order });
+    }
+    if (order.deliveryDate) {
+      upcoming.push({ date: order.deliveryDate, type: 'delivery', order });
+    }
+  }
+  upcoming.sort((a, b) => a.date.localeCompare(b.date));
+
+  const upcomingEl = document.getElementById('calendar-upcoming');
+  if (upcoming.length === 0) {
+    upcomingEl.innerHTML = `<p class="muted">Aún no hay fechas de producción o entrega agendadas.</p>`;
+  } else {
+    upcomingEl.innerHTML = upcoming
+      .slice(0, 12)
+      .map((item) => {
+        const isPast = item.date < todayIso;
+        return `
+          <div class="status-row">
+            <div>
+              <span class="cal-chip ${item.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
+                ${item.type === 'prod' ? 'Producción' : 'Entrega'} · ${escapeHtml(formatShortDate(item.date))}
+              </span>
+              ${isPast ? '<span class="pill pill--danger" style="margin-left:6px">Atrasado</span>' : ''}
+              <div style="margin-top:4px">
+                <strong>#${escapeHtml(item.order.folio)}</strong> · ${escapeHtml(item.order.customer?.name)}
+                <span class="muted small">(${item.order.totalQuantity} pzas)</span>
+              </div>
+            </div>
+            <button type="button" class="link-btn js-jump-date" data-date="${item.date}">
+              Ver día →
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  const unscheduled = state.orders.filter(
+    (o) => o.status !== 'entregado' && !o.deliveryDate && !o.productionDate
+  );
+  const unscheduledEl = document.getElementById('calendar-unscheduled');
+  if (unscheduled.length === 0) {
+    unscheduledEl.innerHTML = `<p class="muted">¡Excelente! Todos tus pedidos activos ya tienen fecha asignada.</p>`;
+  } else {
+    unscheduledEl.innerHTML = unscheduled
+      .map(
+        (o) => `
+        <div class="status-row">
+          <div>
+            <strong>#${escapeHtml(o.folio)}</strong> · ${escapeHtml(o.customer?.name)}
+            <div class="muted small">${escapeHtml(getLabel(state.statuses, o.status))} · ${formatMXN(o.finalTotal ?? o.subtotal)}</div>
+          </div>
+          <button type="button" class="link-btn js-open-order-search" data-folio="${escapeHtml(o.folio)}">
+            Asignar fecha →
+          </button>
+        </div>
+      `
+      )
+      .join('');
+  }
+}
+
+// ============================================================================
+// MODAL: NUEVO PEDIDO MANUAL
+// ============================================================================
+
+function openManualOrderModal(prefillDeliveryDate = '') {
+  state.manualOrderItems = [];
+  document.getElementById('manual-order-form').reset();
+
+  const prodSelect = document.getElementById('mo-product-select');
+  prodSelect.innerHTML = (state.catalog.products || [])
+    .map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.code)}) — ${formatMXN(p.price)}</option>`
+    )
+    .join('');
+
+  const statusSelect = document.getElementById('mo-status');
+  statusSelect.innerHTML = state.statuses
+    .map(
+      (st) =>
+        `<option value="${escapeHtml(st.key)}" ${st.key === 'pedido_recibido' ? 'selected' : ''}>${escapeHtml(st.label)}</option>`
+    )
+    .join('');
+
+  const methodSelect = document.getElementById('mo-delivery-method');
+  methodSelect.innerHTML = state.deliveryMethods
+    .map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`)
+    .join('');
+
+  if (prefillDeliveryDate) {
+    document.getElementById('mo-delivery-date').value = prefillDeliveryDate;
+  }
+
+  renderManualOrderItems();
+  document.getElementById('manual-order-modal').classList.remove('hidden');
+}
+
+function closeManualOrderModal() {
+  document.getElementById('manual-order-modal').classList.add('hidden');
+}
+
+function renderManualOrderItems() {
+  const listEl = document.getElementById('mo-items-list');
+  const subtotal = state.manualOrderItems.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+  document.getElementById('mo-subtotal').textContent = formatMXN(subtotal);
+
+  if (state.manualOrderItems.length === 0) {
+    listEl.innerHTML = `<p class="muted small" style="margin:4px 0;">Aún no has agregado productos a este pedido.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = state.manualOrderItems
+    .map(
+      (item, idx) => `
+      <div class="manual-item-row">
+        <span><strong>${item.quantity} ×</strong> ${escapeHtml(item.name)} <span class="muted">(${formatMXN(item.price)} c/u)</span></span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <strong>${formatMXN(item.price * item.quantity)}</strong>
+          <button type="button" class="link-btn js-mo-remove" data-index="${idx}">Quitar</button>
+        </div>
+      </div>
+    `
+    )
     .join('');
 }
 
@@ -555,12 +948,7 @@ function openProductModal(product = null) {
   document.getElementById('prod-image-preview').src = imgUrl;
 
   const deleteBtn = document.getElementById('delete-product-btn');
-  if (isNew) {
-    deleteBtn.classList.add('hidden');
-  } else {
-    deleteBtn.classList.remove('hidden');
-  }
-
+  deleteBtn.classList.toggle('hidden', isNew);
   modal.classList.remove('hidden');
 }
 
@@ -578,15 +966,8 @@ function renderSiteEditor() {
     .map(
       (cat, idx) => `
       <div class="category-row">
-        <input
-          type="text"
-          class="input js-cat-label"
-          data-index="${idx}"
-          value="${escapeHtml(cat.label)}"
-        />
-        <button type="button" class="btn btn--danger btn--sm js-remove-cat" data-index="${idx}">
-          Quitar
-        </button>
+        <input type="text" class="input js-cat-label" data-index="${idx}" value="${escapeHtml(cat.label)}" />
+        <button type="button" class="btn btn--danger btn--sm js-remove-cat" data-index="${idx}">Quitar</button>
       </div>
     `
     )
@@ -649,7 +1030,6 @@ function switchTab(tabName) {
 }
 
 function bindEvents() {
-  // Tabs
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -660,6 +1040,176 @@ function bindEvents() {
   document.getElementById('refresh-btn').addEventListener('click', async () => {
     await loadAllData();
     showToast('Datos actualizados');
+  });
+
+  // Botones para abrir modal de pedido manual
+  document.getElementById('topbar-new-order-btn').addEventListener('click', () => openManualOrderModal(''));
+  document.getElementById('new-manual-order-btn').addEventListener('click', () => openManualOrderModal(''));
+  document.getElementById('cal-new-order-btn').addEventListener('click', () => openManualOrderModal(state.selectedDate));
+
+  // Modal pedido manual
+  document.getElementById('close-manual-order-modal').addEventListener('click', closeManualOrderModal);
+  document.getElementById('cancel-manual-order-btn').addEventListener('click', closeManualOrderModal);
+
+  document.getElementById('mo-add-catalog-item').addEventListener('click', () => {
+    const productId = document.getElementById('mo-product-select').value;
+    const qty = Math.max(1, Number.parseInt(document.getElementById('mo-product-qty').value, 10) || 1);
+    const prod = state.catalog.products.find((p) => p.id === productId);
+    if (!prod) return;
+
+    const existing = state.manualOrderItems.find((i) => i.id === prod.id);
+    if (existing) {
+      existing.quantity += qty;
+    } else {
+      state.manualOrderItems.push({
+        id: prod.id,
+        code: prod.code,
+        name: prod.name,
+        price: prod.price,
+        quantity: qty,
+        image: prod.image,
+      });
+    }
+    document.getElementById('mo-product-qty').value = '1';
+    renderManualOrderItems();
+  });
+
+  document.getElementById('mo-add-custom-item').addEventListener('click', () => {
+    const name = document.getElementById('mo-custom-name').value.trim();
+    const price = Math.max(0, Number(document.getElementById('mo-custom-price').value) || 0);
+    const qty = Math.max(1, Number.parseInt(document.getElementById('mo-custom-qty').value, 10) || 1);
+    if (!name) {
+      showToast('Escribe el nombre del detalle personalizado.');
+      return;
+    }
+    state.manualOrderItems.push({
+      id: `especial-${Date.now().toString(36)}`,
+      code: 'ESPECIAL',
+      name,
+      price,
+      quantity: qty,
+      image: '/assets/products/detalle-cajita.jpg',
+    });
+    document.getElementById('mo-custom-name').value = '';
+    document.getElementById('mo-custom-price').value = '';
+    document.getElementById('mo-custom-qty').value = '1';
+    renderManualOrderItems();
+  });
+
+  document.getElementById('mo-items-list').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-mo-remove')) {
+      const idx = Number(e.target.dataset.index);
+      state.manualOrderItems.splice(idx, 1);
+      renderManualOrderItems();
+    }
+  });
+
+  document.getElementById('manual-order-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.manualOrderItems.length === 0) {
+      showToast('Agrega al menos un producto antes de guardar el pedido.');
+      return;
+    }
+    const shippingRaw = document.getElementById('mo-shipping').value;
+    const payload = {
+      items: state.manualOrderItems,
+      source: document.getElementById('mo-source').value,
+      status: document.getElementById('mo-status').value,
+      shippingCost: shippingRaw === '' ? null : Number(shippingRaw),
+      productionDate: document.getElementById('mo-prod-date').value,
+      deliveryDate: document.getElementById('mo-delivery-date').value,
+      deliveryTime: document.getElementById('mo-delivery-time').value.trim(),
+      deliveryMethod: document.getElementById('mo-delivery-method').value,
+      ownerNotes: document.getElementById('mo-owner-notes').value.trim(),
+      notifyTelegram: document.getElementById('mo-notify-telegram').checked,
+      customer: {
+        name: document.getElementById('mo-name').value.trim(),
+        phone: document.getElementById('mo-phone').value.trim(),
+        instagram: document.getElementById('mo-instagram').value.trim(),
+        email: document.getElementById('mo-email').value.trim(),
+        city: document.getElementById('mo-city').value.trim(),
+        customization: document.getElementById('mo-customization').value.trim(),
+        notes: document.getElementById('mo-notes').value.trim(),
+      },
+    };
+
+    try {
+      const res = await api('/api/admin/orders', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      closeManualOrderModal();
+      await loadAllData();
+      showToast(`Pedido #${res.order.folio} registrado correctamente`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Navegación del calendario
+  document.getElementById('cal-prev-btn').addEventListener('click', () => {
+    state.calMonth -= 1;
+    if (state.calMonth < 0) {
+      state.calMonth = 11;
+      state.calYear -= 1;
+    }
+    renderCalendar();
+  });
+
+  document.getElementById('cal-next-btn').addEventListener('click', () => {
+    state.calMonth += 1;
+    if (state.calMonth > 11) {
+      state.calMonth = 0;
+      state.calYear += 1;
+    }
+    renderCalendar();
+  });
+
+  document.getElementById('cal-today-btn').addEventListener('click', () => {
+    const now = new Date();
+    state.calYear = now.getFullYear();
+    state.calMonth = now.getMonth();
+    state.selectedDate = getTodayIso();
+    renderCalendar();
+  });
+
+  document.getElementById('calendar-grid').addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-cal-date]');
+    if (!cell) return;
+    state.selectedDate = cell.dataset.calDate;
+    renderCalendar();
+  });
+
+  document.getElementById('calendar-day-detail').addEventListener('click', async (e) => {
+    if (!e.target.classList.contains('js-cal-save-status')) return;
+    const card = e.target.closest('.cal-agenda-card');
+    const folio = card.dataset.calFolio;
+    const status = card.querySelector('.js-cal-status').value;
+    await api(`/api/admin/orders/${encodeURIComponent(folio)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    await loadAllData();
+    showToast(`Estado del pedido #${folio} actualizado`);
+  });
+
+  document.getElementById('calendar-upcoming').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('js-jump-date')) return;
+    const iso = e.target.dataset.date;
+    const [y, m] = iso.split('-').map(Number);
+    state.calYear = y;
+    state.calMonth = m - 1;
+    state.selectedDate = iso;
+    renderCalendar();
+  });
+
+  document.getElementById('calendar-unscheduled').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('js-open-order-search')) return;
+    const folio = e.target.dataset.folio;
+    document.getElementById('orders-search').value = folio;
+    document.getElementById('orders-status-filter').value = 'all';
+    renderOrders();
+    switchTab('orders');
   });
 
   // Auth
@@ -698,6 +1248,10 @@ function bindEvents() {
       const status = card.querySelector('.js-order-status').value;
       const shippingRaw = card.querySelector('.js-order-shipping').value;
       const ownerNotes = card.querySelector('.js-order-notes').value;
+      const productionDate = card.querySelector('.js-order-prod-date').value;
+      const deliveryDate = card.querySelector('.js-order-delivery-date').value;
+      const deliveryMethod = card.querySelector('.js-order-delivery-method').value;
+      const deliveryTime = card.querySelector('.js-order-delivery-time').value;
 
       await api(`/api/admin/orders/${encodeURIComponent(folio)}`, {
         method: 'PATCH',
@@ -705,14 +1259,18 @@ function bindEvents() {
           status,
           shippingCost: shippingRaw === '' ? null : Number(shippingRaw),
           ownerNotes,
+          productionDate,
+          deliveryDate,
+          deliveryMethod,
+          deliveryTime,
         }),
       });
       await loadAllData();
-      showToast(`Pedido #${folio} actualizado`);
+      showToast(`Pedido #${folio} y agenda actualizados`);
     }
   });
 
-  // Filtros y acciones rápidas de productos
+  // Filtros y acciones de productos
   document.getElementById('products-search').addEventListener('input', renderProducts);
   document.getElementById('products-category-filter').addEventListener('change', renderProducts);
   document.getElementById('new-product-btn').addEventListener('click', () => openProductModal(null));
@@ -813,7 +1371,7 @@ function bindEvents() {
     showToast('Producto eliminado');
   });
 
-  // Categorías
+  // Categorías, Inicio y Nosotros
   document.getElementById('categories-editor').addEventListener('input', (e) => {
     if (e.target.classList.contains('js-cat-label')) {
       const idx = Number(e.target.dataset.index);
@@ -847,7 +1405,6 @@ function bindEvents() {
     showToast('Categorías guardadas');
   });
 
-  // Subir foto Hero y About
   document.getElementById('hero-file-input').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
