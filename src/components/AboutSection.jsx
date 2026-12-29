@@ -1,3 +1,4 @@
+import { resolvePublicUrl } from '../config/assets';
 import { BrandWave } from './BrandWave';
 
 /**
@@ -21,7 +22,7 @@ export function AboutSection({ about, onExploreCatalog }) {
           <div className="about-media">
             <div className="about-media__frame">
               <img
-                src={about.image}
+                src={resolvePublicUrl(about.image)}
                 alt={about.imageAlt || about.title}
                 className="about-media__img"
                 loading="lazy"

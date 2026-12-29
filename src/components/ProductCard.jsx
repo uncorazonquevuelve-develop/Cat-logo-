@@ -1,3 +1,4 @@
+import { resolvePublicUrl } from '../config/assets';
 import { formatCurrency } from '../services/orderService';
 
 const EDITORIAL_SHAPES = [
@@ -31,7 +32,7 @@ export function ProductCard({
         aria-label={`Ver detalle de ${product.name}`}
       >
         <img
-          src={product.image}
+          src={resolvePublicUrl(product.image)}
           alt={product.name}
           className="product-card__image"
           loading="lazy"

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { getOrderStatusInfo } from '../data/orderStatuses';
@@ -78,7 +79,7 @@ export function OrderNote({
       >
         <div className="stationery-note__head">
           <img
-            src={BRAND_CONFIG.logo.monogramDark}
+            src={resolvePublicUrl(BRAND_CONFIG.logo.monogramDark)}
             alt={BRAND_CONFIG.logo.alt}
             className="stationery-note__logo"
           />

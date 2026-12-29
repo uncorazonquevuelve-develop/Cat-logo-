@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 
 const SECTION_IDS = ['inicio', 'nosotros', 'como-pedir', 'catalogo'];
@@ -99,7 +100,7 @@ export function Header({
             aria-label={`${BRAND_CONFIG.name} — Ir al inicio`}
           >
             <img
-              src={BRAND_CONFIG.logo.monogramDark}
+              src={resolvePublicUrl(BRAND_CONFIG.logo.monogramDark)}
               alt={BRAND_CONFIG.logo.alt}
               className="brand-link__monogram"
             />

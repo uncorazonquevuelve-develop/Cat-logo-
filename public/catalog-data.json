@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T20:02:57.940Z",
+  "updatedAt": "2026-12-29T20:52:40.799Z",
   "categories": [
     {
       "id": "todos",
@@ -205,14 +205,13 @@
   },
   "about": {
     "eyebrow": "Nuestra esencia",
-    "title": "Sobre Un Corazón Que Vuelve",
-    "lead": "",
+    "title": "Sobre Un corazón que vuelve",
+    "lead": "Un espacio pequeño, cuidado e íntimo creado para acompañar el regreso al centro: el camino de la fe.",
     "paragraphs": [
-      "“Un corazón que vuelve” nace de una historia de conversión, del deseo de recordar, en medio de la rutina diaria, que siempre podemos regresar a Dios con el corazón en las condiciones que lo tengamos, con calma, confianza y sencillez.",
-      "Cada detalle es elegido y preparado con intención, deseando que el amor de Dios inunde nuestras vidas y hogares.",
-      "Agradecemos infinitamente que nos permitas ser parte de tu camino de fe y, a su vez, seas parte de este corazón que vuelve."
+      "“Un corazón que vuelve” nace del deseo de recordar, en medio de la rutina diaria, que siempre podemos regresar a Dios con calma, confianza y sencillez.",
+      "Cada rosario, denario, pulsera y detalle es elegido o preparado con intención, pensando en que sea un recordatorio cercano de oración, paz y esperanza — tanto para ti como para regalar a alguien que quieres acompañar."
     ],
-    "quote": "\"Y si logra encontrarla, yo les digo que ésta le dará más alegría que las noventa y nueve que no se extraviaron\" -Mateo 18, 13",
+    "quote": "Volver al centro. Volver a Él.",
     "image": "/assets/products/detalle-cajita.jpg",
     "imageAlt": "Detalle artesanal de Un corazón que vuelve en empaque de papel algodón y listón salvia",
     "pillars": [

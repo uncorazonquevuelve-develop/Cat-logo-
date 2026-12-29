@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/categories';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/products';
@@ -67,7 +68,7 @@ export function useCatalogData() {
 
       // 2. Intentar snapshot estático generado por el panel privado
       try {
-        const staticRes = await fetch('/catalog-data.json', {
+        const staticRes = await fetch(resolvePublicUrl('/catalog-data.json'), {
           cache: 'no-store',
         });
         if (staticRes.ok) {

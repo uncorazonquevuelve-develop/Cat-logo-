@@ -1,3 +1,4 @@
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 
 export function Hero({ hero = BRAND_CONFIG.hero, onExploreCatalog }) {
@@ -27,7 +28,7 @@ export function Hero({ hero = BRAND_CONFIG.hero, onExploreCatalog }) {
         <div className="hero-editorial__stage">
           <div className="hero-arch">
             <img
-              src={hero.image}
+              src={resolvePublicUrl(hero.image)}
               alt={hero.imageAlt}
               className="hero-arch__img"
             />

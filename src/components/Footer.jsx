@@ -1,3 +1,4 @@
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { buildWhatsAppContactUrl } from '../services/shareService';
@@ -17,7 +18,7 @@ export function Footer({ onOpenOrder, onOpenTracker }) {
           {/* Columna 1: Marca y redes */}
           <div className="site-footer__brand">
             <img
-              src={BRAND_CONFIG.logo.fullLight}
+              src={resolvePublicUrl(BRAND_CONFIG.logo.fullLight)}
               alt={BRAND_CONFIG.logo.alt}
               className="site-footer__logo"
             />

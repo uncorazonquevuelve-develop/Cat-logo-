@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolvePublicUrl } from '../config/assets';
 import { formatCurrency } from '../services/orderService';
 
 export function ProductModal({
@@ -58,7 +59,7 @@ export function ProductModal({
 
         <div className="product-modal__grid">
           <div className="product-modal__media">
-            <img src={product.image} alt={product.name} />
+            <img src={resolvePublicUrl(product.image)} alt={product.name} />
           </div>
 
           <div className="product-modal__content">

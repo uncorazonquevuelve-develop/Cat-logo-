@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { formatCurrency } from '../services/orderService';
 import { BrandWave } from './BrandWave';
@@ -216,7 +217,7 @@ export function OrderDrawer({
                 {items.map((item) => (
                   <article key={item.id} className="order-item">
                     <img
-                      src={item.image}
+                      src={resolvePublicUrl(item.image)}
                       alt={item.name}
                       className="order-item__thumb"
                     />

@@ -1,3 +1,4 @@
+import { resolvePublicUrl } from '../config/assets';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/products';
 
 /**
@@ -44,7 +45,7 @@ export function EditorialShowcase({
               >
                 <div className="triptych-card__frame">
                   <img
-                    src={product.image}
+                    src={resolvePublicUrl(product.image)}
                     alt={product.name}
                     className="triptych-card__img"
                   />
@@ -71,14 +72,14 @@ export function EditorialShowcase({
           <div className="feature-banner">
             <div className="feature-banner__panel">
               <img
-                src={bannerLeft}
+                src={resolvePublicUrl(bannerLeft)}
                 alt="Detalle artesanal de la colección Un corazón que vuelve"
                 className="feature-banner__img"
               />
             </div>
             <div className="feature-banner__panel">
               <img
-                src={bannerRight}
+                src={resolvePublicUrl(bannerRight)}
                 alt="Denario artesanal sobre lino crema"
                 className="feature-banner__img"
               />
