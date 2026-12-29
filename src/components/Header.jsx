@@ -3,7 +3,13 @@ import { BRAND_CONFIG } from '../config/brand';
 
 const SECTION_IDS = ['inicio', 'nosotros', 'como-pedir', 'catalogo'];
 
-export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
+export function Header({
+  itemCount,
+  isOrderOpen,
+  isTrackerOpen,
+  onOpenOrder,
+  onOpenTracker,
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('inicio');
 
@@ -54,7 +60,11 @@ export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
     };
   }, []);
 
-  const currentNavKey = isOrderOpen ? 'mi-pedido' : activeSection;
+  const currentNavKey = isOrderOpen
+    ? 'mi-pedido'
+    : isTrackerOpen
+      ? 'seguimiento'
+      : activeSection;
 
   const handleNavClick = (sectionId) => {
     setMenuOpen(false);
@@ -68,6 +78,11 @@ export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
   const handleOpenOrder = () => {
     setMenuOpen(false);
     onOpenOrder();
+  };
+
+  const handleOpenTracker = () => {
+    setMenuOpen(false);
+    onOpenTracker();
   };
 
   return (
@@ -134,6 +149,16 @@ export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
               onClick={() => handleNavClick('catalogo')}
             >
               Catálogo
+            </button>
+            <button
+              type="button"
+              className={`desktop-nav__link ${
+                currentNavKey === 'seguimiento' ? 'desktop-nav__link--active' : ''
+              }`}
+              aria-current={currentNavKey === 'seguimiento' ? 'page' : undefined}
+              onClick={handleOpenTracker}
+            >
+              Seguimiento
             </button>
             <button
               type="button"
@@ -224,6 +249,15 @@ export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
               onClick={() => handleNavClick('catalogo')}
             >
               <span>Catálogo</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-nav__item ${
+                currentNavKey === 'seguimiento' ? 'mobile-nav__item--active' : ''
+              }`}
+              onClick={handleOpenTracker}
+            >
+              <span>Seguir mi pedido</span>
             </button>
             <button
               type="button"

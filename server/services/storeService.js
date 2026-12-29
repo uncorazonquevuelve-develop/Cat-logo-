@@ -332,6 +332,78 @@ export function updateOrderAdmin(folio, patch) {
   return updated;
 }
 
+export function normalizeFolioInput(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/^#/, '')
+    .replace(/\s+/g, '');
+  if (!cleaned) return '';
+  if (/^\d+$/.test(cleaned)) {
+    return `UCQV-${cleaned.padStart(3, '0')}`;
+  }
+  const match = cleaned.match(/^UCQV-?(\d+)$/);
+  if (match) {
+    return `UCQV-${match[1].padStart(3, '0')}`;
+  }
+  return cleaned;
+}
+
+/**
+ * Devuelve únicamente información pública y segura para seguimiento por folio
+ * (SIN teléfono, SIN correo, SIN usuario de Instagram, SIN ciudad ni notas internas).
+ */
+export function getPublicOrderTracking(rawFolio) {
+  const folio = normalizeFolioInput(rawFolio);
+  if (!folio) return null;
+
+  const store = readStore();
+  const order = (store.orders || []).find(
+    (entry) => String(entry.folio || '').toUpperCase() === folio
+  );
+  if (!order) return null;
+
+  const statusInfo =
+    ORDER_STATUSES.find((s) => s.key === order.status) || ORDER_STATUSES[0];
+  const deliveryMethodLabel =
+    DELIVERY_METHODS.find((m) => m.key === order.deliveryMethod)?.label ||
+    'Por confirmar';
+  const firstName = String(order.customer?.name || '')
+    .trim()
+    .split(/\s+/)[0] || '';
+
+  return {
+    folio: order.folio,
+    createdDate: order.formattedDate,
+    customerFirstName: firstName,
+    statusKey: order.status,
+    statusLabel: statusInfo.label,
+    statusDescription: statusInfo.description,
+    calendarGroup: statusInfo.calendarGroup || 'unconfirmed',
+    items: (order.items || []).map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      lineSubtotal: item.lineSubtotal,
+    })),
+    totalQuantity: order.totalQuantity,
+    subtotal: order.subtotal,
+    shippingCost:
+      order.shippingCost !== null && order.shippingCost !== undefined
+        ? order.shippingCost
+        : null,
+    finalTotal:
+      order.finalTotal !== null && order.finalTotal !== undefined
+        ? order.finalTotal
+        : null,
+    requestedDate: order.customer?.requestedDate || '',
+    deliveryDate: order.deliveryDate || '',
+    deliveryTime: order.deliveryTime || '',
+    deliveryMethodLabel,
+    hasCustomization: Boolean(order.customer?.customization),
+    updatedAt: order.updatedAt || order.createdAt,
+  };
+}
+
 export function deleteOrderAdmin(folio) {
   const store = readStore();
   const before = store.orders.length;

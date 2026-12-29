@@ -703,6 +703,10 @@ function renderCalendarDayDetail(eventsByDate) {
           : ev.type === 'requested'
             ? 'Fecha solicitada por clienta (por confirmar)'
             : `Entrega · ${deliveryLabel}`;
+      const igClean = (o.customer?.instagram || '').replace(/^@/, '');
+      const igHref = igClean
+        ? `https://www.instagram.com/${encodeURIComponent(igClean)}/`
+        : '';
       return `
         <div class="cal-agenda-card" data-cal-folio="${escapeHtml(o.folio)}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -712,14 +716,20 @@ function renderCalendarDayDetail(eventsByDate) {
             <span class="pill ${getStatusPillClass(o.status)}">${escapeHtml(statusLabel)}</span>
           </div>
           <strong>#${escapeHtml(o.folio)} · ${escapeHtml(o.customer?.name)}</strong>
-          ${ev.type === 'delivery' && o.deliveryTime ? `<div class="muted small">Horario: ${escapeHtml(o.deliveryTime)}</div>` : ''}
+          <div class="muted small" style="margin-top:2px;">
+            ${o.customer?.phone ? `Tel: ${escapeHtml(o.customer.phone)}` : ''}
+            ${o.customer?.instagram ? `${o.customer?.phone ? ' · ' : ''}<a href="${igHref}" target="_blank" rel="noopener noreferrer" class="link-btn">${escapeHtml(o.customer.instagram)} ↗</a>` : ''}
+            ${o.customer?.city ? ` · ${escapeHtml(o.customer.city)}` : ''}
+          </div>
+          ${ev.type === 'delivery' && o.deliveryTime ? `<div class="small" style="margin-top:4px;"><strong>Horario:</strong> ${escapeHtml(o.deliveryTime)}</div>` : ''}
           <ul class="order-card__items" style="margin: 8px 0;">
             ${(o.items || [])
               .map((it) => `<li><span>${it.quantity} × ${escapeHtml(it.name)}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`)
               .join('')}
           </ul>
-          ${o.customer?.customization ? `<div class="small"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
-          ${o.ownerNotes ? `<div class="small muted"><strong>Nota UCQV:</strong> ${escapeHtml(o.ownerNotes)}</div>` : ''}
+          ${o.customer?.customization ? `<div class="small" style="margin-top:4px;"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
+          ${o.customer?.notes ? `<div class="small" style="margin-top:4px;"><strong>Nota de la clienta:</strong> ${escapeHtml(o.customer.notes)}</div>` : ''}
+          ${o.ownerNotes ? `<div class="small muted" style="margin-top:4px;"><strong>Nota interna UCQV:</strong> ${escapeHtml(o.ownerNotes)}</div>` : ''}
           <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
             <select class="input js-cal-status" style="padding:6px 8px; font-size:0.8rem;">
               ${state.statuses

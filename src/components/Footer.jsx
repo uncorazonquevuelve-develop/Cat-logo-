@@ -2,7 +2,7 @@ import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { buildWhatsAppContactUrl } from '../services/shareService';
 
-export function Footer({ onOpenOrder }) {
+export function Footer({ onOpenOrder, onOpenTracker }) {
   const whatsappContactUrl = buildWhatsAppContactUrl();
 
   const scrollToSection = (id) => {
@@ -76,6 +76,13 @@ export function Footer({ onOpenOrder }) {
               onClick={() => scrollToSection('como-pedir')}
             >
               Cómo pedir
+            </button>
+            <button
+              type="button"
+              className="site-footer__nav-link"
+              onClick={onOpenTracker}
+            >
+              Seguir mi pedido
             </button>
             <button
               type="button"

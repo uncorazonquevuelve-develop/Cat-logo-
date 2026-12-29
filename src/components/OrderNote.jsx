@@ -266,7 +266,10 @@ export function OrderNote({
         )}
 
         <div className="instagram-guide">
-          {BRAND_CONFIG.order.instagramHint} ({CONTACT_CONFIG.instagramHandle})
+          {BRAND_CONFIG.order.instagramHint} ({CONTACT_CONFIG.instagramHandle}).
+          <br />
+          Guarda tu folio <strong>#{orderNote.folio}</strong> para consultar el
+          estado de tu pedido en cualquier momento desde <strong>Seguimiento</strong>.
         </div>
       </div>
 

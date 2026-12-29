@@ -8,7 +8,7 @@
  */
 
 import { CONTACT_CONFIG } from '../config/contact.js';
-import { ORDER_STATUS_KEYS } from '../data/orderStatuses.js';
+import { ORDER_STATUS_KEYS, getOrderStatusInfo } from '../data/orderStatuses.js';
 import { generateNextFolio } from './folioService.js';
 
 const DRAFT_STORAGE_KEY = 'ucqv_order_draft_v1';
@@ -243,6 +243,117 @@ export function loadGeneratedOrders() {
   } catch {
     return [];
   }
+}
+
+export function normalizeFolioQuery(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/^#/, '')
+    .replace(/\s+/g, '');
+  if (!cleaned) return '';
+  if (/^\d+$/.test(cleaned)) {
+    return `UCQV-${cleaned.padStart(3, '0')}`;
+  }
+  const match = cleaned.match(/^UCQV-?(\d+)$/);
+  if (match) {
+    return `UCQV-${match[1].padStart(3, '0')}`;
+  }
+  return cleaned;
+}
+
+/**
+ * Consulta pública del estado de un pedido por folio (sin inicio de sesión).
+ * Primero consulta al backend en vivo; si está sin conexión, busca en las notas
+ * guardadas localmente en el dispositivo de la clienta.
+ */
+export async function trackOrderByFolio(rawFolio) {
+  const folio = normalizeFolioQuery(rawFolio);
+  if (!folio) {
+    return { ok: false, error: 'Escribe tu número de folio (ejemplo: UCQV-001).' };
+  }
+
+  if (typeof fetch === 'function') {
+    try {
+      const apiBase = getApiBaseUrl();
+      const res = await fetch(
+        `${apiBase}/api/orders/track/${encodeURIComponent(folio)}`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.tracking) {
+          return { ok: true, tracking: data.tracking, source: 'live' };
+        }
+      }
+      if (res.status === 404) {
+        const errData = await res.json().catch(() => ({}));
+        // Antes de devolver 404, verificar si solo existe localmente en este dispositivo
+        const localMatch = findLocalTrackingFallback(folio);
+        if (localMatch) {
+          return { ok: true, tracking: localMatch, source: 'local' };
+        }
+        return {
+          ok: false,
+          error:
+            errData.error ||
+            'No encontramos un pedido con ese folio. Revisa que esté escrito correctamente (ej. UCQV-001).',
+        };
+      }
+    } catch {
+      // Continuar con respaldo local
+    }
+  }
+
+  const localMatch = findLocalTrackingFallback(folio);
+  if (localMatch) {
+    return { ok: true, tracking: localMatch, source: 'local' };
+  }
+
+  return {
+    ok: false,
+    error:
+      'No encontramos ese folio en este momento. Verifica el número o consúltanos por Instagram.',
+  };
+}
+
+function findLocalTrackingFallback(folio) {
+  const localOrders = loadGeneratedOrders();
+  const match = localOrders.find(
+    (entry) => String(entry.folio || '').toUpperCase() === folio
+  );
+  if (!match) return null;
+
+  const statusInfo = getOrderStatusInfo(match.status);
+  const firstName =
+    String(match.customer?.name || '')
+      .trim()
+      .split(/\s+/)[0] || '';
+
+  return {
+    folio: match.folio,
+    createdDate: match.formattedDate,
+    customerFirstName: firstName,
+    statusKey: match.status,
+    statusLabel: statusInfo.label,
+    statusDescription: statusInfo.description,
+    calendarGroup: statusInfo.calendarGroup || 'unconfirmed',
+    items: (match.items || []).map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      lineSubtotal: item.lineSubtotal,
+    })),
+    totalQuantity: match.totalQuantity,
+    subtotal: match.subtotal,
+    shippingCost: null,
+    finalTotal: null,
+    requestedDate: match.customer?.requestedDate || '',
+    deliveryDate: '',
+    deliveryTime: '',
+    deliveryMethodLabel: 'Por confirmar',
+    hasCustomization: Boolean(match.customer?.customization),
+    updatedAt: match.updatedAt || match.createdAt,
+  };
 }
 
 export function saveGeneratedOrder(orderNote) {

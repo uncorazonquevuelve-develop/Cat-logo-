@@ -9,6 +9,7 @@ import { HowItWorksStrip } from './components/HowItWorksStrip';
 import { Catalog } from './components/Catalog';
 import { ProductModal } from './components/ProductModal';
 import { OrderDrawer } from './components/OrderDrawer';
+import { OrderTrackerModal } from './components/OrderTrackerModal';
 import { MobileOrderBar } from './components/MobileOrderBar';
 import { Footer } from './components/Footer';
 
@@ -32,6 +33,7 @@ export function App() {
   } = useOrder();
 
   const [isOrderOpen, setIsOrderOpen] = useState(false);
+  const [isTrackerOpen, setIsTrackerOpen] = useState(false);
   const [orderInitialStep, setOrderInitialStep] = useState('review');
   const [selectedProduct, setSelectedProduct] = useState(null);
 
@@ -56,7 +58,9 @@ export function App() {
       <Header
         itemCount={totals.totalQuantity}
         isOrderOpen={isOrderOpen}
+        isTrackerOpen={isTrackerOpen}
         onOpenOrder={() => openOrderDrawer('review')}
+        onOpenTracker={() => setIsTrackerOpen(true)}
       />
 
       <main>
@@ -80,7 +84,10 @@ export function App() {
         />
       </main>
 
-      <Footer onOpenOrder={() => openOrderDrawer('review')} />
+      <Footer
+        onOpenOrder={() => openOrderDrawer('review')}
+        onOpenTracker={() => setIsTrackerOpen(true)}
+      />
 
       <MobileOrderBar
         totalQuantity={totals.totalQuantity}
@@ -111,6 +118,11 @@ export function App() {
         onBeginEditingNote={beginEditingNote}
         onStartFreshOrder={startFreshOrder}
         onGenerateOrder={generateOrder}
+      />
+
+      <OrderTrackerModal
+        isOpen={isTrackerOpen}
+        onClose={() => setIsTrackerOpen(false)}
       />
     </>
   );

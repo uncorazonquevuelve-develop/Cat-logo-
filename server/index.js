@@ -12,6 +12,7 @@ import {
   deleteProduct,
   getDashboardStats,
   getPublicCatalog,
+  getPublicOrderTracking,
   readStore,
   saveCategories,
   updateOrderAdmin,
@@ -159,6 +160,20 @@ export function createAdminServer() {
 
       if (method === 'GET' && pathname === '/api/catalog') {
         return sendJson(res, 200, getPublicCatalog());
+      }
+
+      if (method === 'GET' && pathname.startsWith('/api/orders/track/')) {
+        const rawFolio = decodeURIComponent(
+          pathname.replace('/api/orders/track/', '')
+        );
+        const tracking = getPublicOrderTracking(rawFolio);
+        if (!tracking) {
+          return sendJson(res, 404, {
+            error:
+              'No encontramos un pedido con ese folio. Verifica el número (ejemplo: UCQV-001).',
+          });
+        }
+        return sendJson(res, 200, { tracking });
       }
 
       if (method === 'POST' && pathname === '/api/orders') {
