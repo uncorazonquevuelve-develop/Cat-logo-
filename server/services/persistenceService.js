@@ -12,11 +12,17 @@ export function isSupabaseConfigured() {
 }
 
 function getSupabaseHeaders(extra = {}) {
-  return {
-    apikey: SERVER_CONFIG.supabaseServiceKey,
-    Authorization: `Bearer ${SERVER_CONFIG.supabaseServiceKey}`,
+  const key = SERVER_CONFIG.supabaseServiceKey;
+  const headers = {
+    apikey: key,
     ...extra,
   };
+  // Las claves modernas sb_secret_... solo usan el header `apikey`;
+  // las claves JWT legacy (eyJ...) requieren también Authorization: Bearer.
+  if (!key.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
 }
 
 export async function loadStoreFromSupabase() {

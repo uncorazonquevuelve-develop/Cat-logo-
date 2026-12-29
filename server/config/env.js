@@ -58,6 +58,16 @@ const enableAdminPanel = isProduction
   ? Boolean(adminSecretPath && adminSecretPath !== '/admin' && adminPassword)
   : process.env.ENABLE_ADMIN_PANEL !== 'false';
 
+function normalizeSupabaseOrigin(rawUrl) {
+  const value = String(rawUrl || '').trim();
+  if (!value) return '';
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value.replace(/\/rest\/v1.*$/i, '').replace(/\/+$/, '');
+  }
+}
+
 export const SERVER_CONFIG = {
   port:
     Number.parseInt(process.env.PORT || process.env.ADMIN_PORT || '4000', 10) ||
@@ -71,7 +81,7 @@ export const SERVER_CONFIG = {
   adminPassword,
   telegramTokenFromEnv: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
   telegramChatIdFromEnv: (process.env.TELEGRAM_CHAT_ID || '').trim(),
-  supabaseUrl: (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+  supabaseUrl: normalizeSupabaseOrigin(process.env.SUPABASE_URL),
   supabaseServiceKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
   supabaseBucket: (process.env.SUPABASE_MEDIA_BUCKET || 'ucqv-media').trim(),
   publicCatalogUrl: (
