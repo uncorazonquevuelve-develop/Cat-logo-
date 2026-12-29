@@ -10,15 +10,21 @@ import {
   createOrUpdateOrder,
   deleteOrderAdmin,
   deleteProduct,
+  flushCloudPersistence,
   getDashboardStats,
   getPublicCatalog,
   getPublicOrderTracking,
+  initStore,
   readStore,
   saveCategories,
   updateOrderAdmin,
   updateSiteContent,
   upsertProduct,
 } from './services/storeService.js';
+import {
+  isSupabaseConfigured,
+  uploadImageToSupabase,
+} from './services/persistenceService.js';
 import {
   detectLatestChatId,
   getTelegramStatus,
@@ -109,13 +115,13 @@ function serveStaticFile(res, baseDir, relativePath) {
   fs.createReadStream(fullPath).pipe(res);
 }
 
-function saveBase64Image({ filename, dataUrl }) {
+async function saveBase64Image({ filename, dataUrl }) {
   const match = String(dataUrl || '').match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i);
   if (!match) {
     throw new Error('Formato de imagen no válido. Usa JPG, PNG o WebP.');
   }
 
-  const mime = match[1].toLowerCase();
+  const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
   const base64Data = match[2];
   const ext = mime.includes('png') ? '.png' : mime.includes('webp') ? '.webp' : '.jpg';
 
@@ -129,9 +135,16 @@ function saveBase64Image({ filename, dataUrl }) {
     .slice(0, 36) || 'ucqv';
 
   const uniqueName = `${safeBase}-${crypto.randomBytes(3).toString('hex')}${ext}`;
+  const buffer = Buffer.from(base64Data, 'base64');
+
+  // En modo nube (Supabase), sube la fotografía a Storage permanente (CDN HTTPS)
+  if (isSupabaseConfigured()) {
+    return uploadImageToSupabase({ uniqueName, buffer, mimeType: mime });
+  }
+
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const targetPath = path.join(UPLOADS_DIR, uniqueName);
-  fs.writeFileSync(targetPath, Buffer.from(base64Data, 'base64'));
+  fs.writeFileSync(targetPath, buffer);
   return `/assets/uploads/${uniqueName}`;
 }
 
@@ -186,6 +199,7 @@ export function createAdminServer() {
           customer: body.customer,
           existingFolio: body.existingFolio || null,
         });
+        await flushCloudPersistence();
         // Notificación a Telegram en segundo plano (nunca bloquea ni rompe al cliente)
         const telegramResult = await sendOrderAlert(order, { isUpdate });
         return sendJson(res, 201, { order, telegram: telegramResult });
@@ -202,6 +216,7 @@ export function createAdminServer() {
           customer: body.customer,
           existingFolio: folio,
         });
+        await flushCloudPersistence();
         const telegramResult = await sendOrderAlert(order, { isUpdate });
         return sendJson(res, 200, { order, telegram: telegramResult });
       }
@@ -216,6 +231,8 @@ export function createAdminServer() {
           return sendJson(res, 200, {
             requiresPassword: Boolean(SERVER_CONFIG.adminPassword),
             authorized: isAuthorizedAdmin(req),
+            publicCatalogUrl: SERVER_CONFIG.publicCatalogUrl,
+            cloudStorage: isSupabaseConfigured(),
           });
         }
 
@@ -326,7 +343,7 @@ export function createAdminServer() {
 
         if (method === 'POST' && pathname === '/api/admin/upload') {
           const body = await readJsonBody(req);
-          const imageUrl = saveBase64Image(body);
+          const imageUrl = await saveBase64Image(body);
           return sendJson(res, 201, { url: imageUrl });
         }
 
@@ -355,16 +372,26 @@ export function createAdminServer() {
       }
 
       // ================== ARCHIVOS ESTÁTICOS DEL PANEL PRIVADO ==================
-      if (pathname === '/' || pathname === '/admin' || pathname.startsWith('/admin/')) {
+      // En producción, "/admin" SIEMPRE devuelve 404. El panel solo responde bajo
+      // la ruta secreta configurada en ADMIN_SECRET_PATH (y exige ADMIN_PASSWORD).
+      const adminBase = SERVER_CONFIG.adminPath;
+      const isLocalRootRedirect = !SERVER_CONFIG.isProduction && pathname === '/';
+      const isExactAdminPath = pathname === adminBase;
+      const isInsideAdminPath = pathname.startsWith(`${adminBase}/`);
+
+      if (isLocalRootRedirect || isExactAdminPath || isInsideAdminPath) {
         if (!SERVER_CONFIG.enableAdminPanel) {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
           res.end('No encontrado');
           return;
         }
-        if (pathname === '/' || pathname === '/admin') {
-          return serveStaticFile(res, ADMIN_DIR, 'index.html');
+        if (isLocalRootRedirect || isExactAdminPath) {
+          res.writeHead(302, { Location: `${adminBase}/` });
+          res.end();
+          return;
         }
-        return serveStaticFile(res, ADMIN_DIR, pathname.replace('/admin/', ''));
+        const relFile = pathname.slice(adminBase.length + 1) || 'index.html';
+        return serveStaticFile(res, ADMIN_DIR, relFile);
       }
 
       if (pathname.startsWith('/assets/')) {
@@ -383,18 +410,23 @@ export function createAdminServer() {
 
 // Ejecutar directamente cuando se invoca `node server/index.js`
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT_DIR, 'server', 'index.js')) {
-  // Asegurar que exista el store y el snapshot inicial al arrancar
-  readStore();
-  const server = createAdminServer();
-  server.listen(SERVER_CONFIG.port, SERVER_CONFIG.host, () => {
-    console.log('');
-    console.log('  🤍 UCQV · Servidor privado y panel de administración activo');
-    if (SERVER_CONFIG.enableAdminPanel) {
-      console.log(`  ➜ Panel privado: http://localhost:${SERVER_CONFIG.port}/admin (solo local: ${SERVER_CONFIG.host})`);
-    } else {
-      console.log('  ➜ Modo producción seguro: panel /admin desactivado (solo API de catálogo y avisos Telegram)');
-    }
-    console.log(`  ➜ API catálogo:  http://localhost:${SERVER_CONFIG.port}/api/catalog`);
-    console.log('');
+  initStore().then(() => {
+    const server = createAdminServer();
+    server.listen(SERVER_CONFIG.port, SERVER_CONFIG.host, () => {
+      console.log('');
+      console.log('  🤍 UCQV · Servidor privado y panel de administración activo');
+      console.log(
+        `  ➜ Almacenamiento: ${isSupabaseConfigured() ? 'Supabase (nube persistente 24/7)' : 'Local (server/data/store.json)'}`
+      );
+      if (SERVER_CONFIG.enableAdminPanel) {
+        console.log(
+          `  ➜ Panel privado: http://localhost:${SERVER_CONFIG.port}${SERVER_CONFIG.adminPath}/ (host: ${SERVER_CONFIG.host})`
+        );
+      } else {
+        console.log('  ➜ Modo producción: panel /admin desactivado (solo API de catálogo y avisos Telegram)');
+      }
+      console.log(`  ➜ API catálogo:  http://localhost:${SERVER_CONFIG.port}/api/catalog`);
+      console.log('');
+    });
   });
 }

@@ -5,6 +5,14 @@ import { PRODUCTS as DEFAULT_PRODUCTS } from '../../src/data/products.js';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../../src/data/categories.js';
 import { BRAND_CONFIG } from '../../src/config/brand.js';
 import { ORDER_STATUSES, ORDER_STATUS_KEYS } from '../../src/data/orderStatuses.js';
+import {
+  isSupabaseConfigured,
+  loadStoreFromSupabase,
+  saveStoreToSupabase,
+} from './persistenceService.js';
+
+let cachedCloudStore = null;
+let pendingCloudWrite = Promise.resolve();
 
 const DATA_DIR = path.join(ROOT_DIR, 'server', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
@@ -52,8 +60,37 @@ function buildInitialStore() {
   };
 }
 
+export async function initStore() {
+  ensureDirs();
+  if (isSupabaseConfigured()) {
+    const remote = await loadStoreFromSupabase();
+    if (remote && typeof remote === 'object') {
+      cachedCloudStore = {
+        ...buildInitialStore(),
+        ...remote,
+      };
+      // Mantener copia local sincronizada como respaldo
+      fs.writeFileSync(STORE_PATH, JSON.stringify(cachedCloudStore, null, 2), 'utf8');
+      syncPublicCatalogSnapshot(cachedCloudStore);
+      return cachedCloudStore;
+    }
+    const localOrInitial = readStore();
+    cachedCloudStore = localOrInitial;
+    await saveStoreToSupabase(localOrInitial);
+    return localOrInitial;
+  }
+  return readStore();
+}
+
+export async function flushCloudPersistence() {
+  await pendingCloudWrite;
+}
+
 export function readStore() {
   ensureDirs();
+  if (cachedCloudStore) {
+    return JSON.parse(JSON.stringify(cachedCloudStore));
+  }
   if (!fs.existsSync(STORE_PATH)) {
     const initial = buildInitialStore();
     writeStore(initial);
@@ -78,6 +115,13 @@ export function writeStore(store) {
   ensureDirs();
   fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
   syncPublicCatalogSnapshot(store);
+  if (isSupabaseConfigured()) {
+    cachedCloudStore = JSON.parse(JSON.stringify(store));
+    const snapshotToPush = cachedCloudStore;
+    pendingCloudWrite = pendingCloudWrite
+      .then(() => saveStoreToSupabase(snapshotToPush))
+      .catch(() => false);
+  }
 }
 
 /**

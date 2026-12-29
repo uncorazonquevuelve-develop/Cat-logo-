@@ -1578,6 +1578,20 @@ async function init() {
       headers: state.password ? { 'X-Admin-Password': state.password } : {},
     }).then((r) => r.json());
 
+    const catalogLink = document.getElementById('public-catalog-link');
+    if (catalogLink && auth.publicCatalogUrl && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      catalogLink.href = auth.publicCatalogUrl;
+    } else if (catalogLink && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      catalogLink.href = 'http://localhost:5173/';
+    }
+
+    const storageNote = document.getElementById('storage-mode-note');
+    if (storageNote) {
+      storageNote.textContent = auth.cloudStorage
+        ? 'Conectado a Supabase 24/7 · Tus cambios se guardan en la nube al instante.'
+        : 'Modo local · Los cambios se guardan en esta computadora.';
+    }
+
     if (auth.requiresPassword && !auth.authorized) {
       showAuthGate();
       return;

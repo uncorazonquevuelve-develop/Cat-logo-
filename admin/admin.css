@@ -1167,6 +1167,113 @@ body {
   gap: 14px;
 }
 
+/* ---------- Optimización para celular (app privada en iPhone/Android) ---------- */
+@media (max-width: 919px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 12px 14px 10px;
+    gap: 10px;
+  }
+
+  .sidebar__brand {
+    padding-bottom: 8px;
+  }
+
+  .sidebar__logo {
+    height: 30px;
+  }
+
+  .sidebar__nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-btn {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .sidebar__footer {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .main-area {
+    padding: 16px 14px 56px;
+  }
+
+  .topbar {
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+  }
+
+  .topbar__title {
+    font-size: 1.7rem;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 13px 12px;
+  }
+
+  .kpi-card__value {
+    font-size: 1.55rem;
+  }
+
+  .card {
+    padding: 16px 14px;
+  }
+
+  .calendar-grid,
+  .calendar-weekdays {
+    gap: 3px;
+  }
+
+  .cal-cell {
+    min-height: 54px;
+    padding: 4px 3px;
+    gap: 2px;
+  }
+
+  .cal-cell .cal-chip {
+    font-size: 0.56rem;
+    padding: 1px 3px;
+    border-left-width: 2px;
+  }
+
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .modal-card {
+    max-height: 94vh;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .modal-card__body {
+    padding: 16px 14px 24px;
+  }
+}
+
 .modal-card__footer {
   display: flex;
   align-items: center;

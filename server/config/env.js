@@ -35,17 +35,47 @@ export function loadEnvFile() {
 
 loadEnvFile();
 
+function normalizeAdminPath(rawPath, isProduction) {
+  const fallback = isProduction ? '' : '/admin';
+  const value = String(rawPath || fallback).trim();
+  if (!value) return '';
+  const withSlash = value.startsWith('/') ? value : `/${value}`;
+  return withSlash.replace(/\/+$/, '');
+}
+
+const isProduction = process.env.NODE_ENV === 'production';
+const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+const adminSecretPath = normalizeAdminPath(
+  process.env.ADMIN_SECRET_PATH,
+  isProduction
+);
+
+// En producción, el panel privado SOLO se habilita si:
+// 1) Tiene una ruta secreta personalizada distinta de "/admin", Y
+// 2) Tiene una contraseña ADMIN_PASSWORD configurada.
+// Así "/admin" SIEMPRE devuelve 404 en internet.
+const enableAdminPanel = isProduction
+  ? Boolean(adminSecretPath && adminSecretPath !== '/admin' && adminPassword)
+  : process.env.ENABLE_ADMIN_PANEL !== 'false';
+
 export const SERVER_CONFIG = {
-  port: Number.parseInt(process.env.ADMIN_PORT || '4000', 10) || 4000,
-  host: (process.env.ADMIN_HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1')).trim(),
-  isProduction: process.env.NODE_ENV === 'production',
-  // En producción el panel /admin queda DESACTIVADO por defecto (devuelve 404)
-  // para que nadie pueda abrirlo entrando a /admin en la URL pública.
-  enableAdminPanel:
-    process.env.NODE_ENV === 'production'
-      ? process.env.ENABLE_ADMIN_PANEL === 'true' && Boolean((process.env.ADMIN_PASSWORD || '').trim())
-      : process.env.ENABLE_ADMIN_PANEL !== 'false',
-  adminPassword: (process.env.ADMIN_PASSWORD || '').trim(),
+  port:
+    Number.parseInt(process.env.PORT || process.env.ADMIN_PORT || '4000', 10) ||
+    4000,
+  host: (
+    process.env.ADMIN_HOST || (isProduction ? '0.0.0.0' : '127.0.0.1')
+  ).trim(),
+  isProduction,
+  adminPath: adminSecretPath || '/admin',
+  enableAdminPanel,
+  adminPassword,
   telegramTokenFromEnv: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
   telegramChatIdFromEnv: (process.env.TELEGRAM_CHAT_ID || '').trim(),
+  supabaseUrl: (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+  supabaseServiceKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+  supabaseBucket: (process.env.SUPABASE_MEDIA_BUCKET || 'ucqv-media').trim(),
+  publicCatalogUrl: (
+    process.env.PUBLIC_CATALOG_URL ||
+    'https://uncorazonquevuelve-develop.github.io/Cat-logo-/'
+  ).trim(),
 };
