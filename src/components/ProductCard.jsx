@@ -1,0 +1,117 @@
+import { formatCurrency } from '../services/orderService';
+
+const EDITORIAL_SHAPES = [
+  'square',
+  'arch',
+  'curve-tl',
+  'curve-tl',
+  'curve-bl',
+  'curve-tr',
+];
+
+export function ProductCard({
+  product,
+  index = 0,
+  quantityInOrder,
+  onAdd,
+  onUpdateQuantity,
+  onInspect,
+}) {
+  const isAvailable = product.available;
+  const availabilityText =
+    product.availabilityLabel || (isAvailable ? 'Disponible' : 'Agotado');
+  const shape = EDITORIAL_SHAPES[index % EDITORIAL_SHAPES.length];
+
+  return (
+    <article className={`product-card product-card--shape-${shape}`}>
+      <button
+        type="button"
+        className="product-card__media"
+        onClick={() => onInspect(product)}
+        aria-label={`Ver detalle de ${product.name}`}
+      >
+        <img
+          src={product.image}
+          alt={product.name}
+          className="product-card__image"
+          loading="lazy"
+        />
+        <div className="product-card__badges">
+          <span
+            className={`status-badge ${
+              isAvailable ? 'status-badge--available' : 'status-badge--unavailable'
+            }`}
+          >
+            {availabilityText}
+          </span>
+          {product.customizable && (
+            <span className="custom-badge">Personalizable</span>
+          )}
+        </div>
+      </button>
+
+      <div className="product-card__body">
+        <div className="product-card__top">
+          <button
+            type="button"
+            className="product-card__title-btn"
+            onClick={() => onInspect(product)}
+          >
+            <h3 className="product-card__title">{product.name}</h3>
+          </button>
+          <span className="product-card__price">
+            {formatCurrency(product.price)}
+          </span>
+        </div>
+
+        <p className="product-card__code">
+          {product.code}
+          {product.isExample ? ' · Ejemplo' : ''}
+        </p>
+
+        <p className="product-card__desc">{product.description}</p>
+
+        <div className="product-card__footer">
+          {!isAvailable ? (
+            <button type="button" className="btn btn--soft btn--full" disabled>
+              Temporalmente agotado
+            </button>
+          ) : quantityInOrder > 0 ? (
+            <div className="product-card__in-note">
+              <span className="product-card__in-note-label">En tu pedido</span>
+              <div className="qty-control qty-control--compact">
+                <button
+                  type="button"
+                  className="qty-control__btn"
+                  onClick={() => onUpdateQuantity(product.id, quantityInOrder - 1)}
+                  aria-label={`Disminuir cantidad de ${product.name}`}
+                >
+                  −
+                </button>
+                <span className="qty-control__value" aria-live="polite">
+                  {quantityInOrder}
+                </span>
+                <button
+                  type="button"
+                  className="qty-control__btn"
+                  onClick={() => onUpdateQuantity(product.id, quantityInOrder + 1)}
+                  aria-label={`Aumentar cantidad de ${product.name}`}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--outline btn--full"
+              onClick={() => onAdd(product, 1)}
+            >
+              Agregar a mi pedido
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

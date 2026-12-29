@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UCQV · Panel Privado de Gestión</title>
+    <link rel="icon" type="image/png" href="/assets/brand/ucqv-logo-dark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/admin/admin.css" />
+  </head>
+  <body>
+    <!-- Pantalla de PIN opcional (solo si se configuró ADMIN_PASSWORD en .env) -->
+    <div id="auth-gate" class="auth-gate hidden">
+      <div class="auth-card">
+        <img src="/assets/brand/ucqv-logo-dark.png" alt="UCQV" class="auth-card__logo" />
+        <h1>Panel privado UCQV</h1>
+        <p>Ingresa tu contraseña privada para administrar pedidos y catálogo.</p>
+        <form id="auth-form">
+          <input
+            id="auth-password-input"
+            type="password"
+            placeholder="Contraseña privada"
+            required
+          />
+          <button type="submit" class="btn btn--primary btn--full">Entrar</button>
+          <p id="auth-error" class="error-text hidden"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="admin-shell" class="admin-shell">
+      <aside class="sidebar">
+        <div class="sidebar__brand">
+          <img src="/assets/brand/ucqv-monogram-dark.png" alt="UCQV" class="sidebar__logo" />
+          <div>
+            <strong>Un corazón que vuelve</strong>
+            <span>Panel privado · Solo uso interno</span>
+          </div>
+        </div>
+
+        <nav class="sidebar__nav" aria-label="Secciones de gestión">
+          <button type="button" class="nav-btn nav-btn--active" data-tab="dashboard">
+            Dashboard
+          </button>
+          <button type="button" class="nav-btn" data-tab="orders">
+            Pedidos
+            <span id="nav-orders-badge" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="products">
+            Productos y Stock
+          </button>
+          <button type="button" class="nav-btn" data-tab="site">
+            Categorías, Inicio y Nosotros
+          </button>
+          <button type="button" class="nav-btn" data-tab="telegram">
+            Bot de Telegram
+          </button>
+        </nav>
+
+        <div class="sidebar__footer">
+          <a
+            href="http://localhost:5173/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn--outline btn--full"
+          >
+            Ver catálogo público ↗
+          </a>
+          <p class="sidebar__note">
+            Este panel corre solo en tu computadora y nunca se publica con la página web.
+          </p>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div>
+            <p class="topbar__eyebrow">Gestión interna · UCQV</p>
+            <h1 id="page-title" class="topbar__title">Dashboard</h1>
+          </div>
+          <div class="topbar__actions">
+            <button type="button" id="refresh-btn" class="btn btn--outline">
+              Actualizar datos
+            </button>
+          </div>
+        </header>
+
+        <div id="toast" class="toast hidden" role="status"></div>
+
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel">
+          <div id="dashboard-kpis" class="kpi-grid"></div>
+
+          <div class="dashboard-cols">
+            <div class="card">
+              <div class="card__head">
+                <h2>Lo más pedido</h2>
+                <span class="muted">Ranking por piezas solicitadas</span>
+              </div>
+              <div id="dashboard-top-products"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__head">
+                <h2>Pedidos por estado</h2>
+                <span class="muted">Seguimiento general</span>
+              </div>
+              <div id="dashboard-statuses"></div>
+            </div>
+          </div>
+
+          <div class="dashboard-cols">
+            <div class="card">
+              <div class="card__head">
+                <h2>Últimos pedidos recibidos</h2>
+                <button type="button" class="link-btn" data-go-tab="orders">
+                  Ver todos →
+                </button>
+              </div>
+              <div id="dashboard-recent-orders"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__head">
+                <h2>Stock bajo o agotado</h2>
+                <button type="button" class="link-btn" data-go-tab="products">
+                  Gestionar stock →
+                </button>
+              </div>
+              <div id="dashboard-low-stock"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: PEDIDOS -->
+        <section id="tab-orders" class="tab-panel hidden">
+          <div class="toolbar">
+            <input
+              id="orders-search"
+              type="search"
+              class="input"
+              placeholder="Buscar por folio (UCQV-001), nombre, Instagram, teléfono o correo..."
+            />
+            <select id="orders-status-filter" class="input input--select">
+              <option value="all">Todos los estados</option>
+            </select>
+          </div>
+          <div id="orders-list" class="orders-list"></div>
+        </section>
+
+        <!-- TAB 3: PRODUCTOS Y STOCK -->
+        <section id="tab-products" class="tab-panel hidden">
+          <div class="toolbar">
+            <input
+              id="products-search"
+              type="search"
+              class="input"
+              placeholder="Buscar producto por nombre o código..."
+            />
+            <select id="products-category-filter" class="input input--select">
+              <option value="todos">Todas las categorías</option>
+            </select>
+            <button type="button" id="new-product-btn" class="btn btn--primary">
+              + Nuevo producto
+            </button>
+          </div>
+          <div id="products-list" class="products-admin-grid"></div>
+        </section>
+
+        <!-- TAB 4: CATEGORÍAS, INICIO Y NOSOTROS -->
+        <section id="tab-site" class="tab-panel hidden">
+          <div class="site-grid">
+            <!-- Categorías -->
+            <div class="card">
+              <div class="card__head">
+                <h2>Categorías del catálogo</h2>
+                <span class="muted">Se actualizan en la barra de filtros</span>
+              </div>
+              <div id="categories-editor" class="categories-editor"></div>
+              <div class="inline-add">
+                <input
+                  id="new-category-input"
+                  type="text"
+                  class="input"
+                  placeholder="Nueva categoría (ej. Velas, Medallas...)"
+                />
+                <button type="button" id="add-category-btn" class="btn btn--outline">
+                  Agregar
+                </button>
+              </div>
+              <div class="card__actions">
+                <button type="button" id="save-categories-btn" class="btn btn--primary">
+                  Guardar categorías
+                </button>
+              </div>
+            </div>
+
+            <!-- Portada / Hero -->
+            <div class="card">
+              <div class="card__head">
+                <h2>Foto y textos del Inicio (Hero)</h2>
+                <span class="muted">Portada principal</span>
+              </div>
+              <div class="photo-upload-row">
+                <img id="hero-preview" src="" alt="Vista previa portada" class="photo-preview photo-preview--arch" />
+                <div class="photo-upload-controls">
+                  <label class="btn btn--outline">
+                    Cambiar foto del inicio
+                    <input id="hero-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                  </label>
+                  <p class="muted small">Formato recomendado: vertical (3:4 o 4:5), JPG/PNG/WebP.</p>
+                </div>
+              </div>
+              <div class="form-stack">
+                <label class="field">
+                  <span>Subtítulo de portada</span>
+                  <input id="hero-subtitle-input" type="text" class="input" />
+                </label>
+                <label class="field">
+                  <span>Texto de invitación</span>
+                  <input id="hero-lead-input" type="text" class="input" />
+                </label>
+                <label class="field">
+                  <span>Frase espiritual breve</span>
+                  <input id="hero-phrase-input" type="text" class="input" />
+                </label>
+              </div>
+              <div class="card__actions">
+                <button type="button" id="save-hero-btn" class="btn btn--primary">
+                  Guardar portada
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sección Nosotros / About -->
+          <div class="card" style="margin-top: 24px">
+            <div class="card__head">
+              <h2>Apartado “Nosotros” (About)</h2>
+              <span class="muted">Explica qué es Un corazón que vuelve</span>
+            </div>
+
+            <div class="photo-upload-row">
+              <img id="about-preview" src="" alt="Vista previa Nosotros" class="photo-preview photo-preview--arch" />
+              <div class="photo-upload-controls">
+                <label class="btn btn--outline">
+                  Cambiar foto de Nosotros
+                  <input id="about-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <p class="muted small">Esta fotografía aparece en el arco editorial de la sección Nosotros.</p>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Etiqueta superior</span>
+                <input id="about-eyebrow-input" type="text" class="input" />
+              </label>
+              <label class="field">
+                <span>Título principal</span>
+                <input id="about-title-input" type="text" class="input" />
+              </label>
+            </div>
+
+            <div class="form-stack">
+              <label class="field">
+                <span>Frase introductoria destacada</span>
+                <textarea id="about-lead-input" class="input textarea" rows="2"></textarea>
+              </label>
+              <label class="field">
+                <span>Historia / descripción (separa párrafos con una línea vacía)</span>
+                <textarea id="about-story-input" class="input textarea" rows="5"></textarea>
+              </label>
+              <label class="field">
+                <span>Frase al pie de la foto</span>
+                <input id="about-quote-input" type="text" class="input" />
+              </label>
+            </div>
+
+            <div class="card__actions">
+              <button type="button" id="save-about-btn" class="btn btn--primary">
+                Guardar apartado Nosotros
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: BOT DE TELEGRAM -->
+        <section id="tab-telegram" class="tab-panel hidden">
+          <div class="site-grid">
+            <div class="card">
+              <div class="card__head">
+                <h2>Configuración del Bot de Telegram</h2>
+                <span id="tg-status-pill" class="pill">Sin configurar</span>
+              </div>
+              <p class="muted">
+                Recibe un mensaje inmediato en tu Telegram cada vez que alguien genere o edite
+                un pedido, con su folio, productos, teléfono, correo e Instagram (así puedes
+                contactarla aunque olvide enviarte el DM).
+              </p>
+
+              <div class="form-stack" style="margin-top: 16px">
+                <label class="field">
+                  <span>Token del Bot (de @BotFather)</span>
+                  <input
+                    id="tg-token-input"
+                    type="password"
+                    class="input"
+                    placeholder="Ej. 123456789:AAH..."
+                  />
+                  <small id="tg-token-hint" class="muted"></small>
+                </label>
+
+                <label class="field">
+                  <span>Tu Chat ID personal</span>
+                  <div class="inline-add">
+                    <input
+                      id="tg-chatid-input"
+                      type="text"
+                      class="input"
+                      placeholder="Ej. 987654321"
+                    />
+                    <button type="button" id="tg-detect-btn" class="btn btn--outline">
+                      Detectar Chat ID
+                    </button>
+                  </div>
+                </label>
+
+                <label class="checkbox-row">
+                  <input id="tg-enabled-input" type="checkbox" checked />
+                  <span>Activar avisos automáticos de pedidos nuevos y editados</span>
+                </label>
+              </div>
+
+              <div class="card__actions card__actions--row">
+                <button type="button" id="tg-save-btn" class="btn btn--primary">
+                  Guardar configuración
+                </button>
+                <button type="button" id="tg-test-btn" class="btn btn--outline">
+                  Enviar mensaje de prueba
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card__head">
+                <h2>Cómo crear tu bot en 2 minutos</h2>
+                <span class="muted">Paso a paso</span>
+              </div>
+              <ol class="guide-steps">
+                <li>
+                  Abre Telegram y busca a <strong>@BotFather</strong> (tiene palomita azul oficial).
+                </li>
+                <li>
+                  Envíale el comando <code>/newbot</code>, ponle nombre (ej. <em>UCQV Pedidos</em>) y
+                  un usuario terminado en <code>bot</code> (ej. <em>ucqv_pedidos_bot</em>).
+                </li>
+                <li>
+                  Copia el <strong>HTTP API Token</strong> que te responde y pégalo en el campo de la izquierda.
+                </li>
+                <li>
+                  Abre el enlace de tu bot nuevo en Telegram, presiona <strong>Iniciar</strong> (o escríbele “hola”),
+                  y luego haz clic en <strong>Detectar Chat ID</strong> aquí.
+                </li>
+                <li>
+                  Guarda y presiona <strong>Enviar mensaje de prueba</strong> para confirmar que te llega al instante.
+                </li>
+              </ol>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- MODAL CREAR / EDITAR PRODUCTO -->
+    <div id="product-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-card__head">
+          <h2 id="product-modal-title">Editar producto</h2>
+          <button type="button" id="close-product-modal" class="icon-btn" aria-label="Cerrar">✕</button>
+        </div>
+
+        <form id="product-form" class="modal-card__body">
+          <input id="prod-id" type="hidden" />
+
+          <div class="photo-upload-row">
+            <img id="prod-image-preview" src="/assets/products/rosario-azul.jpg" alt="Vista previa" class="photo-preview" />
+            <div class="photo-upload-controls">
+              <label class="btn btn--outline">
+                Subir / cambiar fotografía
+                <input id="prod-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              </label>
+              <input id="prod-image-url" type="text" class="input" placeholder="/assets/products/..." />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Nombre del producto *</span>
+              <input id="prod-name" type="text" class="input" required />
+            </label>
+            <label class="field">
+              <span>Código *</span>
+              <input id="prod-code" type="text" class="input" placeholder="Ej. ROS-003" required />
+            </label>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span>Categoría *</span>
+              <select id="prod-category" class="input input--select"></select>
+            </label>
+            <label class="field">
+              <span>Precio (MXN) *</span>
+              <input id="prod-price" type="number" min="0" step="1" class="input" required />
+            </label>
+            <label class="field">
+              <span>Stock disponible *</span>
+              <input id="prod-stock" type="number" min="0" step="1" class="input" required />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Descripción breve</span>
+            <textarea id="prod-description" class="input textarea" rows="2"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Especificaciones / detalles (materiales, tamaño, empaque)</span>
+            <textarea id="prod-details" class="input textarea" rows="2"></textarea>
+          </label>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Etiqueta de disponibilidad</span>
+              <input id="prod-availability-label" type="text" class="input" placeholder="Disponible / Bajo pedido / Agotado" />
+            </label>
+            <label class="field">
+              <span>Opciones de personalización</span>
+              <input id="prod-custom-options" type="text" class="input" placeholder="Inicial, medalla, dedicatoria..." />
+            </label>
+          </div>
+
+          <div class="checkbox-grid">
+            <label class="checkbox-row">
+              <input id="prod-available" type="checkbox" checked />
+              <span>Visible como disponible para pedido</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="prod-customizable" type="checkbox" />
+              <span>Acepta personalización</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="prod-example" type="checkbox" />
+              <span>Marcar como producto de ejemplo</span>
+            </label>
+          </div>
+
+          <div class="modal-card__footer">
+            <button type="button" id="delete-product-btn" class="btn btn--danger hidden">
+              Eliminar producto
+            </button>
+            <div style="display: flex; gap: 10px; margin-left: auto">
+              <button type="button" id="cancel-product-btn" class="btn btn--outline">
+                Cancelar
+              </button>
+              <button type="submit" class="btn btn--primary">
+                Guardar producto
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="/admin/admin.js"></script>
+  </body>
+</html>

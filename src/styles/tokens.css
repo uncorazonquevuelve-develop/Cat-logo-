@@ -1,0 +1,58 @@
+/* ==========================================================================
+ * TOKENS DE IDENTIDAD VISUAL — UN CORAZÓN QUE VUELVE (UCQV)
+ * Inspiración editorial minimalista (arcos, esquinas orgánicas y líneas finas)
+ * manteniendo estrictamente la paleta y tipografías oficiales de UCQV.
+ * ========================================================================== */
+
+:root {
+  /* Paleta oficial UCQV */
+  --ucqv-cream: #f6f1e8;
+  --ucqv-ivory: #faf6ef;
+  --ucqv-paper: #fdfbf7;
+  --ucqv-linen: #ede5d8;
+  --ucqv-navy: #344451;
+  --ucqv-navy-hover: #25323d;
+  --ucqv-navy-soft: #546472;
+  --ucqv-muted: #7c8790;
+  --ucqv-sage: #aebfa6;
+  --ucqv-sage-tint: #c2d0bc;
+  --ucqv-sage-soft: rgba(174, 191, 166, 0.28);
+  --ucqv-sage-deep: #4e6148;
+  --ucqv-sky: #b7c8d6;
+  --ucqv-sky-soft: rgba(183, 200, 214, 0.28);
+  --ucqv-gold: #d5be91;
+  --ucqv-gold-soft: rgba(213, 190, 145, 0.26);
+  --ucqv-rose: #dcc8c5;
+  --ucqv-rose-soft: rgba(220, 200, 197, 0.36);
+  --ucqv-rose-deep: #7e5955;
+
+  /* Líneas editoriales finas */
+  --border-editorial: rgba(52, 68, 81, 0.42);
+  --border-hairline: rgba(52, 68, 81, 0.14);
+  --border-subtle: rgba(52, 68, 81, 0.08);
+  --border-strong: rgba(52, 68, 81, 0.32);
+
+  /* Sombras ultra sutiles (solo capas flotantes) */
+  --shadow-subtle: 0 10px 30px rgba(52, 68, 81, 0.06);
+  --shadow-drawer: -14px 0 42px rgba(52, 68, 81, 0.1);
+  --shadow-modal: 0 24px 64px rgba(52, 68, 81, 0.15);
+
+  /* Tipografías oficiales */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Radios editoriales (rectos para botones/líneas, orgánicos para fotos) */
+  --radius-sharp: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+
+  /* Contenedor y transiciones */
+  --container-max: 1120px;
+  --header-height: 74px;
+  --ease-gentle: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 220ms var(--ease-gentle);
+  --transition-base: 380ms var(--ease-gentle);
+  --transition-slow: 720ms var(--ease-gentle);
+}

@@ -1,0 +1,9 @@
+# Dependencias y compilación
+node_modules/
+dist/
+
+# Secretos locales y datos privados (NO publicar con el catálogo)
+.env
+.env.local
+server/data/secrets.local.json
+server/data/store.json

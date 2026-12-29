@@ -1,0 +1,459 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT_DIR } from '../config/env.js';
+import { PRODUCTS as DEFAULT_PRODUCTS } from '../../src/data/products.js';
+import { CATEGORIES as DEFAULT_CATEGORIES } from '../../src/data/categories.js';
+import { BRAND_CONFIG } from '../../src/config/brand.js';
+import { ORDER_STATUSES, ORDER_STATUS_KEYS } from '../../src/data/orderStatuses.js';
+
+const DATA_DIR = path.join(ROOT_DIR, 'server', 'data');
+const STORE_PATH = path.join(DATA_DIR, 'store.json');
+const PUBLIC_SNAPSHOT_PATH = path.join(ROOT_DIR, 'public', 'catalog-data.json');
+export const UPLOADS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'uploads');
+
+const REVENUE_STATUSES = new Set([
+  ORDER_STATUS_KEYS.PAID,
+  ORDER_STATUS_KEYS.IN_PREPARATION,
+  ORDER_STATUS_KEYS.SHIPPED,
+  ORDER_STATUS_KEYS.DELIVERED,
+]);
+
+const PENDING_STATUSES = new Set([
+  ORDER_STATUS_KEYS.GENERATED,
+  ORDER_STATUS_KEYS.RECEIVED,
+  ORDER_STATUS_KEYS.AVAILABILITY_CONFIRMED,
+  ORDER_STATUS_KEYS.PENDING_PAYMENT,
+]);
+
+function ensureDirs() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+function buildInitialStore() {
+  return {
+    folioCounter: 0,
+    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
+    products: DEFAULT_PRODUCTS.map((p) => ({
+      stock: p.available ? 5 : 0,
+      ...p,
+    })),
+    hero: {
+      ...BRAND_CONFIG.hero,
+      quietPhrase: BRAND_CONFIG.quietPhrase,
+    },
+    about: {
+      ...BRAND_CONFIG.about,
+      paragraphs: [...BRAND_CONFIG.about.paragraphs],
+      pillars: BRAND_CONFIG.about.pillars.map((item) => ({ ...item })),
+    },
+    orders: [],
+  };
+}
+
+export function readStore() {
+  ensureDirs();
+  if (!fs.existsSync(STORE_PATH)) {
+    const initial = buildInitialStore();
+    writeStore(initial);
+    return initial;
+  }
+
+  try {
+    const raw = fs.readFileSync(STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      ...buildInitialStore(),
+      ...parsed,
+    };
+  } catch {
+    const fallback = buildInitialStore();
+    writeStore(fallback);
+    return fallback;
+  }
+}
+
+export function writeStore(store) {
+  ensureDirs();
+  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+  syncPublicCatalogSnapshot(store);
+}
+
+/**
+ * Genera el snapshot público (`public/catalog-data.json`) SOLO con productos,
+ * categorías, portada y Nosotros — NUNCA incluye pedidos, clientes ni secretos.
+ */
+export function syncPublicCatalogSnapshot(store) {
+  const publicPayload = {
+    updatedAt: new Date().toISOString(),
+    categories: store.categories,
+    products: store.products,
+    hero: store.hero,
+    about: store.about,
+  };
+  fs.writeFileSync(
+    PUBLIC_SNAPSHOT_PATH,
+    JSON.stringify(publicPayload, null, 2),
+    'utf8'
+  );
+}
+
+export function getPublicCatalog() {
+  const store = readStore();
+  return {
+    categories: store.categories,
+    products: store.products,
+    hero: store.hero,
+    about: store.about,
+  };
+}
+
+function formatFolio(seq) {
+  return `UCQV-${String(seq).padStart(3, '0')}`;
+}
+
+function formatOrderDate(iso) {
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(iso));
+}
+
+function normalizeHandle(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
+}
+
+export function createOrUpdateOrder({ items, customer, existingFolio = null }) {
+  const store = readStore();
+  const nowIso = new Date().toISOString();
+
+  const normalizedItems = (Array.isArray(items) ? items : []).map((item) => {
+    const qty = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+    const price = Number(item.price) || 0;
+    return {
+      id: String(item.id || ''),
+      code: String(item.code || ''),
+      name: String(item.name || 'Producto'),
+      price,
+      quantity: qty,
+      lineSubtotal: price * qty,
+      image: String(item.image || ''),
+    };
+  });
+
+  const totalQuantity = normalizedItems.reduce((s, i) => s + i.quantity, 0);
+  const subtotal = normalizedItems.reduce((s, i) => s + i.lineSubtotal, 0);
+
+  const normalizedCustomer = {
+    name: String(customer?.name || '').trim(),
+    email: String(customer?.email || '').trim().toLowerCase(),
+    phone: String(customer?.phone || customer?.whatsapp || '').trim(),
+    instagram: normalizeHandle(customer?.instagram),
+    city: String(customer?.city || '').trim(),
+    customization: String(customer?.customization || '').trim(),
+    notes: String(customer?.notes || '').trim(),
+  };
+
+  if (existingFolio) {
+    const existingIndex = store.orders.findIndex(
+      (order) => order.folio === existingFolio
+    );
+    if (existingIndex !== -1) {
+      const current = store.orders[existingIndex];
+      const updated = {
+        ...current,
+        updatedAt: nowIso,
+        formattedDate: formatOrderDate(nowIso),
+        items: normalizedItems,
+        totalQuantity,
+        subtotal,
+        customer: normalizedCustomer,
+      };
+      store.orders[existingIndex] = updated;
+      writeStore(store);
+      return { order: updated, isUpdate: true };
+    }
+  }
+
+  // Generar siguiente folio secuencial centralizado
+  const nextCounter = (Number(store.folioCounter) || 0) + 1;
+  store.folioCounter = nextCounter;
+  const folio = formatFolio(nextCounter);
+
+  const newOrder = {
+    folio,
+    createdAt: nowIso,
+    updatedAt: null,
+    formattedDate: formatOrderDate(nowIso),
+    status: ORDER_STATUS_KEYS.GENERATED,
+    items: normalizedItems,
+    totalQuantity,
+    subtotal,
+    shippingStatus: 'Por confirmar',
+    finalTotalStatus: 'Por confirmar',
+    shippingCost: null,
+    finalTotal: null,
+    ownerNotes: '',
+    customer: normalizedCustomer,
+  };
+
+  store.orders.unshift(newOrder);
+  writeStore(store);
+  return { order: newOrder, isUpdate: false };
+}
+
+export function updateOrderAdmin(folio, patch) {
+  const store = readStore();
+  const idx = store.orders.findIndex((o) => o.folio === folio);
+  if (idx === -1) return null;
+
+  const validStatusKeys = new Set(ORDER_STATUSES.map((s) => s.key));
+  const current = store.orders[idx];
+
+  const nextStatus =
+    patch.status && validStatusKeys.has(patch.status)
+      ? patch.status
+      : current.status;
+
+  const shippingCost =
+    patch.shippingCost === '' || patch.shippingCost === null || patch.shippingCost === undefined
+      ? current.shippingCost
+      : Number(patch.shippingCost);
+
+  const computedFinalTotal =
+    Number.isFinite(shippingCost) && shippingCost !== null
+      ? current.subtotal + shippingCost
+      : current.finalTotal;
+
+  const updated = {
+    ...current,
+    status: nextStatus,
+    shippingCost: Number.isFinite(shippingCost) ? shippingCost : null,
+    finalTotal:
+      patch.finalTotal !== undefined && patch.finalTotal !== '' && patch.finalTotal !== null
+        ? Number(patch.finalTotal)
+        : computedFinalTotal,
+    ownerNotes:
+      patch.ownerNotes !== undefined
+        ? String(patch.ownerNotes)
+        : current.ownerNotes || '',
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.orders[idx] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function deleteOrderAdmin(folio) {
+  const store = readStore();
+  const before = store.orders.length;
+  store.orders = store.orders.filter((o) => o.folio !== folio);
+  if (store.orders.length === before) return false;
+  writeStore(store);
+  return true;
+}
+
+export function upsertProduct(productInput, existingId = null) {
+  const store = readStore();
+  const stockNum = Math.max(0, Number.parseInt(productInput.stock, 10) || 0);
+  const priceNum = Math.max(0, Number(productInput.price) || 0);
+  const explicitAvailable =
+    typeof productInput.available === 'boolean'
+      ? productInput.available
+      : stockNum > 0;
+  const available = stockNum === 0 ? false : explicitAvailable;
+
+  const slugBase = String(productInput.code || productInput.name || 'producto')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  const id = existingId || productInput.id || `${slugBase}-${Date.now().toString(36)}`;
+
+  const record = {
+    id,
+    code: String(productInput.code || id.toUpperCase()).trim(),
+    name: String(productInput.name || '').trim(),
+    category: String(productInput.category || 'rosarios').trim(),
+    description: String(productInput.description || '').trim(),
+    details: String(productInput.details || '').trim(),
+    price: priceNum,
+    stock: stockNum,
+    image: String(productInput.image || '/assets/products/rosario-azul.jpg').trim(),
+    available,
+    availabilityLabel:
+      String(productInput.availabilityLabel || '').trim() ||
+      (available ? 'Disponible' : 'Agotado'),
+    customizable: Boolean(productInput.customizable),
+    customizationOptions: String(productInput.customizationOptions || '').trim(),
+    isExample: Boolean(productInput.isExample),
+  };
+
+  const idx = store.products.findIndex((p) => p.id === id);
+  if (idx !== -1) {
+    store.products[idx] = record;
+  } else {
+    store.products.push(record);
+  }
+
+  writeStore(store);
+  return record;
+}
+
+export function deleteProduct(productId) {
+  const store = readStore();
+  const before = store.products.length;
+  store.products = store.products.filter((p) => p.id !== productId);
+  if (store.products.length === before) return false;
+  writeStore(store);
+  return true;
+}
+
+export function saveCategories(categoriesList) {
+  const store = readStore();
+  const sanitized = (Array.isArray(categoriesList) ? categoriesList : [])
+    .map((cat) => {
+      const label = String(cat.label || '').trim();
+      const rawId = String(cat.id || label)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      return { id: rawId, label };
+    })
+    .filter((cat) => cat.id && cat.label);
+
+  const withoutTodos = sanitized.filter((cat) => cat.id !== 'todos');
+  store.categories = [{ id: 'todos', label: 'Todos' }, ...withoutTodos];
+  writeStore(store);
+  return store.categories;
+}
+
+export function updateSiteContent({ hero, about }) {
+  const store = readStore();
+  if (hero && typeof hero === 'object') {
+    store.hero = {
+      ...store.hero,
+      ...hero,
+    };
+  }
+  if (about && typeof about === 'object') {
+    store.about = {
+      ...store.about,
+      ...about,
+      paragraphs: Array.isArray(about.paragraphs)
+        ? about.paragraphs.map((p) => String(p).trim()).filter(Boolean)
+        : store.about.paragraphs,
+      pillars: Array.isArray(about.pillars)
+        ? about.pillars
+            .map((p) => ({
+              title: String(p.title || '').trim(),
+              text: String(p.text || '').trim(),
+            }))
+            .filter((p) => p.title || p.text)
+        : store.about.pillars,
+    };
+  }
+  writeStore(store);
+  return { hero: store.hero, about: store.about };
+}
+
+export function getDashboardStats() {
+  const store = readStore();
+  const orders = store.orders || [];
+
+  let totalRevenueConfirmed = 0;
+  let pendingSubtotal = 0;
+  let totalItemsRequested = 0;
+  let pendingOrdersCount = 0;
+  let paidOrCompletedCount = 0;
+
+  const statusCounts = {};
+  for (const status of ORDER_STATUSES) {
+    statusCounts[status.key] = 0;
+  }
+
+  const productStatsMap = new Map();
+
+  for (const order of orders) {
+    const statusKey = order.status || ORDER_STATUS_KEYS.GENERATED;
+    statusCounts[statusKey] = (statusCounts[statusKey] || 0) + 1;
+
+    const orderAmount =
+      Number.isFinite(order.finalTotal) && order.finalTotal !== null
+        ? order.finalTotal
+        : order.subtotal || 0;
+
+    if (REVENUE_STATUSES.has(statusKey)) {
+      totalRevenueConfirmed += orderAmount;
+      paidOrCompletedCount += 1;
+    } else if (PENDING_STATUSES.has(statusKey)) {
+      pendingSubtotal += order.subtotal || 0;
+      pendingOrdersCount += 1;
+    }
+
+    for (const item of order.items || []) {
+      const qty = Number(item.quantity) || 0;
+      totalItemsRequested += qty;
+
+      const key = item.id || item.name;
+      const prev = productStatsMap.get(key) || {
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        image: item.image,
+        units: 0,
+        ordersCount: 0,
+        subtotal: 0,
+      };
+      prev.units += qty;
+      prev.ordersCount += 1;
+      prev.subtotal += Number(item.lineSubtotal) || qty * (Number(item.price) || 0);
+      productStatsMap.set(key, prev);
+    }
+  }
+
+  const topProducts = Array.from(productStatsMap.values())
+    .sort((a, b) => b.units - a.units || b.subtotal - a.subtotal)
+    .slice(0, 6);
+
+  const lowStockProducts = store.products
+    .filter((p) => (Number(p.stock) || 0) <= 2)
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      stock: Number(p.stock) || 0,
+      available: Boolean(p.available),
+    }));
+
+  const statusBreakdown = ORDER_STATUSES.map((status) => ({
+    key: status.key,
+    label: status.label,
+    count: statusCounts[status.key] || 0,
+  }));
+
+  return {
+    summary: {
+      totalOrders: orders.length,
+      pendingOrdersCount,
+      paidOrCompletedCount,
+      totalRevenueConfirmed,
+      pendingSubtotal,
+      totalItemsRequested,
+      totalProducts: store.products.length,
+      outOfStockCount: store.products.filter((p) => !p.available || (Number(p.stock) || 0) === 0).length,
+    },
+    topProducts,
+    statusBreakdown,
+    lowStockProducts,
+    recentOrders: orders.slice(0, 8),
+  };
+}
