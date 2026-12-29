@@ -183,6 +183,25 @@ export function OrderForm({
       </div>
 
       <div className="field">
+        <label htmlFor="customer-requestedDate" className="field__label">
+          <span>¿Lo necesitas para una fecha en específico?</span>
+          <span className="field__tag">Opcional</span>
+        </label>
+        <input
+          id="customer-requestedDate"
+          type="date"
+          className="field__input"
+          min={new Date().toISOString().split('T')[0]}
+          value={customerDraft.requestedDate || ''}
+          onChange={handleChange('requestedDate')}
+        />
+        <span className="field__tag">
+          Si es para un regalo o evento especial, indícanos la fecha para
+          confirmar tiempos contigo.
+        </span>
+      </div>
+
+      <div className="field">
         <label htmlFor="customer-customization" className="field__label">
           <span>¿Deseas personalización?</span>
           <span className="field__tag">Opcional</span>

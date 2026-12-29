@@ -42,6 +42,17 @@ export function formatOrderDate(isoDate) {
   }).format(date);
 }
 
+export function formatRequestedDate(ymdDate) {
+  const str = String(ymdDate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return '';
+  const [year, month, day] = str.split('-').map(Number);
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day));
+}
+
 export function calculateOrderTotals(items) {
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce(
@@ -143,6 +154,9 @@ export async function createOrderNote({ items, customer, existingFolio = null })
     phone: (customer.phone || '').trim(),
     instagram: normalizeInstagramHandle(customer.instagram),
     city: (customer.city || '').trim(),
+    requestedDate: /^\d{4}-\d{2}-\d{2}$/.test(String(customer.requestedDate || '').trim())
+      ? String(customer.requestedDate).trim()
+      : '',
     customization: (customer.customization || '').trim(),
     notes: (customer.notes || '').trim(),
   };

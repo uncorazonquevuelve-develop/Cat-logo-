@@ -353,14 +353,29 @@ function renderOrdersFilters() {
   select.value = current;
 }
 
+function getCalendarGroup(statusKey) {
+  if (statusKey === 'pagado_parcialmente') return 'partial';
+  if (statusKey === 'pagado' || statusKey === 'en_preparacion') return 'paid';
+  if (statusKey === 'enviado') return 'shipped';
+  if (statusKey === 'entregado') return 'delivered';
+  return 'unconfirmed';
+}
+
 function getStatusPillClass(statusKey) {
-  if (['pagado', 'en_preparacion', 'enviado', 'entregado'].includes(statusKey)) {
-    return 'pill--ok';
-  }
-  if (['pendiente_de_pago', 'disponibilidad_confirmada'].includes(statusKey)) {
-    return 'pill--warn';
-  }
-  return '';
+  return `pill--${getCalendarGroup(statusKey)}`;
+}
+
+function getCalendarChipClass(statusKey) {
+  return `cal-chip--${getCalendarGroup(statusKey)}`;
+}
+
+function getCalendarGroupLabel(statusKey) {
+  const group = getCalendarGroup(statusKey);
+  if (group === 'partial') return 'Confirmado · Pagado parcialmente';
+  if (group === 'paid') return 'Pagado completamente';
+  if (group === 'shipped') return 'Enviado';
+  if (group === 'delivered') return 'Entregado';
+  return 'Pedido sin confirmar';
 }
 
 function renderOrders() {
@@ -410,13 +425,18 @@ function renderOrders() {
               <span class="muted small">${escapeHtml(order.formattedDate)} · Origen: ${escapeHtml(sourceLabel)}</span>
               <div class="order-schedule-pills">
                 ${
+                  order.customer?.requestedDate
+                    ? `<span class="cal-chip ${getCalendarChipClass(order.status)}">Clienta pidió para: ${escapeHtml(formatShortDate(order.customer.requestedDate))}</span>`
+                    : ''
+                }
+                ${
                   order.productionDate
-                    ? `<span class="cal-chip cal-chip--prod">Producción: ${escapeHtml(formatShortDate(order.productionDate))}</span>`
+                    ? `<span class="cal-chip ${getCalendarChipClass(order.status)}">Producción: ${escapeHtml(formatShortDate(order.productionDate))}</span>`
                     : ''
                 }
                 ${
                   order.deliveryDate
-                    ? `<span class="cal-chip cal-chip--delivery">Entrega: ${escapeHtml(formatShortDate(order.deliveryDate))}${order.deliveryTime ? ` · ${escapeHtml(order.deliveryTime)}` : ''} · ${escapeHtml(deliveryMethodLabel)}</span>`
+                    ? `<span class="cal-chip ${getCalendarChipClass(order.status)}">Entrega: ${escapeHtml(formatShortDate(order.deliveryDate))}${order.deliveryTime ? ` · ${escapeHtml(order.deliveryTime)}` : ''} · ${escapeHtml(deliveryMethodLabel)}</span>`
                     : ''
                 }
               </div>
@@ -474,6 +494,7 @@ function renderOrders() {
                     : ''
                 }
                 ${order.customer?.city ? `<span><strong>Ciudad:</strong> ${escapeHtml(order.customer.city)}</span>` : ''}
+                ${order.customer?.requestedDate ? `<span><strong>Fecha solicitada por clienta:</strong> ${escapeHtml(formatLongDate(order.customer.requestedDate))}</span>` : ''}
                 ${order.customer?.customization ? `<span><strong>Personalización:</strong> ${escapeHtml(order.customer.customization)}</span>` : ''}
                 ${order.customer?.notes ? `<span><strong>Notas cliente:</strong> ${escapeHtml(order.customer.notes)}</span>` : ''}
               </div>
@@ -487,8 +508,8 @@ function renderOrders() {
               <input type="date" class="input js-order-prod-date" value="${escapeHtml(order.productionDate || '')}" />
             </label>
             <label class="field">
-              <span>Fecha de entrega</span>
-              <input type="date" class="input js-order-delivery-date" value="${escapeHtml(order.deliveryDate || '')}" />
+              <span>Fecha de entrega${!order.deliveryDate && order.customer?.requestedDate ? ` (pidió ${escapeHtml(formatShortDate(order.customer.requestedDate))})` : ''}</span>
+              <input type="date" class="input js-order-delivery-date" value="${escapeHtml(order.deliveryDate || order.customer?.requestedDate || '')}" />
             </label>
             <label class="field">
               <span>Modalidad de entrega</span>
@@ -584,6 +605,13 @@ function collectCalendarEvents() {
         date: order.deliveryDate,
         order,
       });
+    } else if (order.customer?.requestedDate) {
+      // Si la clienta indicó una fecha deseada, aparece automáticamente en el calendario
+      addEvent(order.customer.requestedDate, {
+        type: 'requested',
+        date: order.customer.requestedDate,
+        order,
+      });
     }
   }
 
@@ -619,13 +647,19 @@ function renderCalendar() {
 
     const chipsHtml = events
       .slice(0, 3)
-      .map(
-        (ev) => `
-        <span class="cal-chip ${ev.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
-          ${ev.type === 'prod' ? 'Prod' : 'Entrega'} · #${escapeHtml(ev.order.folio)}
+      .map((ev) => {
+        const prefix =
+          ev.type === 'prod'
+            ? 'Prod'
+            : ev.type === 'requested'
+              ? 'Solicitada'
+              : 'Entrega';
+        return `
+        <span class="cal-chip ${getCalendarChipClass(ev.order.status)}" title="${escapeHtml(getCalendarGroupLabel(ev.order.status))} · #${escapeHtml(ev.order.folio)}">
+          ${prefix} · #${escapeHtml(ev.order.folio)}
         </span>
-      `
-      )
+      `;
+      })
       .join('');
     const moreHtml =
       events.length > 3 ? `<span class="muted small">+${events.length - 3} más</span>` : '';
@@ -663,11 +697,17 @@ function renderCalendarDayDetail(eventsByDate) {
       const o = ev.order;
       const statusLabel = getLabel(state.statuses, o.status);
       const deliveryLabel = getLabel(state.deliveryMethods, o.deliveryMethod || 'por_confirmar');
+      const eventTitle =
+        ev.type === 'prod'
+          ? 'Producción / Preparación'
+          : ev.type === 'requested'
+            ? 'Fecha solicitada por clienta (por confirmar)'
+            : `Entrega · ${deliveryLabel}`;
       return `
         <div class="cal-agenda-card" data-cal-folio="${escapeHtml(o.folio)}">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <span class="cal-chip ${ev.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
-              ${ev.type === 'prod' ? 'Producción / Preparación' : `Entrega · ${deliveryLabel}`}
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="cal-chip ${getCalendarChipClass(o.status)}">
+              ${escapeHtml(eventTitle)}
             </span>
             <span class="pill ${getStatusPillClass(o.status)}">${escapeHtml(statusLabel)}</span>
           </div>
@@ -707,6 +747,8 @@ function renderCalendarLists() {
     }
     if (order.deliveryDate) {
       upcoming.push({ date: order.deliveryDate, type: 'delivery', order });
+    } else if (order.customer?.requestedDate) {
+      upcoming.push({ date: order.customer.requestedDate, type: 'requested', order });
     }
   }
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
@@ -719,11 +761,17 @@ function renderCalendarLists() {
       .slice(0, 12)
       .map((item) => {
         const isPast = item.date < todayIso;
+        const typeLabel =
+          item.type === 'prod'
+            ? 'Producción'
+            : item.type === 'requested'
+              ? 'Solicitada'
+              : 'Entrega';
         return `
           <div class="status-row">
             <div>
-              <span class="cal-chip ${item.type === 'prod' ? 'cal-chip--prod' : 'cal-chip--delivery'}">
-                ${item.type === 'prod' ? 'Producción' : 'Entrega'} · ${escapeHtml(formatShortDate(item.date))}
+              <span class="cal-chip ${getCalendarChipClass(item.order.status)}">
+                ${typeLabel} · ${escapeHtml(formatShortDate(item.date))} · ${escapeHtml(getCalendarGroupLabel(item.order.status))}
               </span>
               ${isPast ? '<span class="pill pill--danger" style="margin-left:6px">Atrasado</span>' : ''}
               <div style="margin-top:4px">
@@ -741,7 +789,11 @@ function renderCalendarLists() {
   }
 
   const unscheduled = state.orders.filter(
-    (o) => o.status !== 'entregado' && !o.deliveryDate && !o.productionDate
+    (o) =>
+      o.status !== 'entregado' &&
+      !o.deliveryDate &&
+      !o.productionDate &&
+      !o.customer?.requestedDate
   );
   const unscheduledEl = document.getElementById('calendar-unscheduled');
   if (unscheduled.length === 0) {

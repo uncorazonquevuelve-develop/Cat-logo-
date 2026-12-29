@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { getOrderStatusInfo } from '../data/orderStatuses';
-import { formatCurrency } from '../services/orderService';
+import { formatCurrency, formatRequestedDate } from '../services/orderService';
 import {
   buildWhatsAppOrderUrl,
   canUseNativeShare,
@@ -143,6 +143,13 @@ export function OrderNote({
           {orderNote.customer.city && (
             <span>
               <strong>Ciudad / Estado:</strong> {orderNote.customer.city}
+            </span>
+          )}
+          {orderNote.customer.requestedDate && (
+            <span>
+              <strong>Fecha deseada:</strong>{' '}
+              {formatRequestedDate(orderNote.customer.requestedDate)}{' '}
+              <em>(sujeta a confirmación)</em>
             </span>
           )}
           {orderNote.customer.customization && (

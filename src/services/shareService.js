@@ -8,7 +8,7 @@
  */
 
 import { CONTACT_CONFIG } from '../config/contact.js';
-import { formatCurrency } from './orderService.js';
+import { formatCurrency, formatRequestedDate } from './orderService.js';
 
 export function getSanitizedWhatsAppNumber() {
   const digits = String(CONTACT_CONFIG.whatsappNumber || '').replace(/\D/g, '');
@@ -54,6 +54,11 @@ export function buildOrderShareMessage(orderNote) {
   }
   if (orderNote.customer.city) {
     lines.push(`Ciudad / Estado: ${orderNote.customer.city}`);
+  }
+  if (orderNote.customer.requestedDate) {
+    lines.push(
+      `Fecha deseada: ${formatRequestedDate(orderNote.customer.requestedDate)} (por confirmar)`
+    );
   }
   if (orderNote.customer.customization) {
     lines.push(`Personalización: ${orderNote.customer.customization}`);

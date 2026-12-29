@@ -13,6 +13,7 @@ const EMPTY_CUSTOMER = {
   email: '',
   instagram: '',
   city: '',
+  requestedDate: '',
   customization: '',
   notes: '',
 };
@@ -110,6 +111,7 @@ export function useOrder() {
       email: note.customer?.email || '',
       instagram: note.customer?.instagram || '',
       city: note.customer?.city || '',
+      requestedDate: note.customer?.requestedDate || '',
       customization: note.customer?.customization || '',
       notes: note.customer?.notes || '',
     });
@@ -137,6 +139,7 @@ export function useOrder() {
         email: note.customer.email,
         instagram: note.customer.instagram,
         city: note.customer.city,
+        requestedDate: note.customer.requestedDate || '',
         customization: note.customer.customization,
         notes: note.customer.notes,
       });

@@ -84,6 +84,9 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
     lines.push(`📸 Instagram: ${order.customer.instagram}`);
   }
   if (order.customer.city) lines.push(`📍 Ciudad: ${order.customer.city}`);
+  if (order.customer.requestedDate) {
+    lines.push(`🗓️ Fecha deseada por clienta: ${order.customer.requestedDate} (aparece en tu calendario)`);
+  }
 
   lines.push('', '🛍️ Productos:');
   for (const item of order.items || []) {

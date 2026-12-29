@@ -12,6 +12,7 @@ const PUBLIC_SNAPSHOT_PATH = path.join(ROOT_DIR, 'public', 'catalog-data.json');
 export const UPLOADS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'uploads');
 
 const REVENUE_STATUSES = new Set([
+  ORDER_STATUS_KEYS.PARTIALLY_PAID,
   ORDER_STATUS_KEYS.PAID,
   ORDER_STATUS_KEYS.IN_PREPARATION,
   ORDER_STATUS_KEYS.SHIPPED,
@@ -184,6 +185,7 @@ export function createOrUpdateOrder({
     phone: String(customer?.phone || customer?.whatsapp || '').trim(),
     instagram: normalizeHandle(customer?.instagram),
     city: String(customer?.city || '').trim(),
+    requestedDate: sanitizeDateString(customer?.requestedDate),
     customization: String(customer?.customization || '').trim(),
     notes: String(customer?.notes || '').trim(),
   };
@@ -524,7 +526,7 @@ export function getDashboardStats() {
 
   const scheduledDeliveriesCount = orders.filter(
     (o) =>
-      (o.deliveryDate || o.productionDate) &&
+      (o.deliveryDate || o.productionDate || o.customer?.requestedDate) &&
       o.status !== ORDER_STATUS_KEYS.DELIVERED
   ).length;
 

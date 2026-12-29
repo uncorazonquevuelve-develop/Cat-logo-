@@ -406,6 +406,36 @@ body {
   max-width: 100%;
 }
 
+.cal-chip--unconfirmed {
+  background: #f1dfdc;
+  color: #6e3f3b;
+  border-left: 3px solid #b57f79;
+}
+
+.cal-chip--partial {
+  background: #efe2c5;
+  color: #69501f;
+  border-left: 3px solid #b99754;
+}
+
+.cal-chip--paid {
+  background: var(--navy);
+  color: var(--cream);
+  border-left: 3px solid #1b2630;
+}
+
+.cal-chip--shipped {
+  background: #d5e2ec;
+  color: #27445a;
+  border-left: 3px solid #6d8fa8;
+}
+
+.cal-chip--delivered {
+  background: #d6e3d0;
+  color: #354d2e;
+  border-left: 3px solid #6b8562;
+}
+
 .cal-chip--prod {
   background: var(--sage-soft);
   color: var(--sage-deep);
@@ -739,6 +769,35 @@ body {
   font-weight: 500;
   background: var(--linen);
   color: var(--navy);
+}
+
+.pill--unconfirmed {
+  background: #f1dfdc;
+  color: #6e3f3b;
+  border: 1px solid rgba(181, 127, 121, 0.55);
+}
+
+.pill--partial {
+  background: #efe2c5;
+  color: #69501f;
+  border: 1px solid rgba(185, 151, 84, 0.55);
+}
+
+.pill--paid {
+  background: var(--navy);
+  color: var(--cream);
+}
+
+.pill--shipped {
+  background: #d5e2ec;
+  color: #27445a;
+  border: 1px solid rgba(109, 143, 168, 0.55);
+}
+
+.pill--delivered {
+  background: #d6e3d0;
+  color: #354d2e;
+  border: 1px solid rgba(107, 133, 98, 0.55);
 }
 
 .pill--ok {
