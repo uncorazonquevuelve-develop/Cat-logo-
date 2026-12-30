@@ -59,11 +59,11 @@ export const BRAND_CONFIG = {
     ],
   },
   events: {
-    eyebrow: 'Encuentros y bazares',
+    eyebrow: 'Eventos presenciales',
     title: 'Eventos',
     comingSoonTitle: 'Próximamente',
     comingSoonText:
-      'Muy pronto compartiremos aquí las fechas de nuestros próximos bazares, encuentros y eventos presenciales de Un corazón que vuelve.',
+      'Muy pronto compartiremos aquí las fechas de nuestros próximos eventos presenciales de Un corazón que vuelve.',
     comingSoonCta: 'Síguenos en Instagram para enterarte primero',
   },
   specialOrders: {

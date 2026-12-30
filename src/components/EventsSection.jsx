@@ -16,6 +16,19 @@ export function EventsSection({ events, upcomingEvents = [] }) {
     ? upcomingEvents.filter((ev) => ev && ev.visible !== false && ev.title)
     : [];
 
+  const rawEyebrow = events?.eyebrow || '';
+  const safeEyebrow =
+    !rawEyebrow ||
+    /bazar|encuentro|recuerdo/i.test(rawEyebrow)
+      ? 'Eventos presenciales'
+      : rawEyebrow;
+
+  const rawComingText = events?.comingSoonText || '';
+  const safeComingText =
+    !rawComingText || /bazar|encuentro/i.test(rawComingText)
+      ? 'Muy pronto compartiremos aquí las fechas de nuestros próximos eventos presenciales de Un corazón que vuelve.'
+      : rawComingText;
+
   return (
     <section
       id="eventos"
@@ -24,9 +37,7 @@ export function EventsSection({ events, upcomingEvents = [] }) {
     >
       <div className="container">
         <div className="events-header">
-          <p className="about-content__eyebrow">
-            {events?.eyebrow || 'Encuentros y bazares'}
-          </p>
+          <p className="about-content__eyebrow">{safeEyebrow}</p>
           <h2 id="events-heading" className="about-content__title">
             {events?.title || 'Eventos'}
           </h2>
@@ -38,10 +49,7 @@ export function EventsSection({ events, upcomingEvents = [] }) {
             <span className="events-coming-soon__tag">
               {events?.comingSoonTitle || 'Próximamente'}
             </span>
-            <p className="events-coming-soon__text">
-              {events?.comingSoonText ||
-                'Muy pronto compartiremos aquí las fechas de nuestros próximos bazares, encuentros y eventos presenciales de Un corazón que vuelve.'}
-            </p>
+            <p className="events-coming-soon__text">{safeComingText}</p>
             <a
               href={CONTACT_CONFIG.instagramUrl}
               target="_blank"
