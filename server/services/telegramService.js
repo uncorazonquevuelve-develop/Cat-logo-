@@ -161,6 +161,25 @@ export async function sendOrderAlert(order, { isUpdate = false } = {}) {
   return sendTelegramMessage(text);
 }
 
+export async function sendInquiryAlert(inquiry) {
+  const lines = [
+    `✨ Nueva solicitud de pedido especial / recuerdos · ${inquiry.id}`,
+    `📅 ${inquiry.formattedDate}`,
+    '',
+    `👤 Nombre: ${inquiry.name}`,
+    `📞 Teléfono: ${inquiry.phone}`,
+    `📧 Correo: ${inquiry.email}`,
+  ];
+  if (inquiry.instagram) lines.push(`📸 Instagram: ${inquiry.instagram}`);
+  if (inquiry.city) lines.push(`📍 Ciudad: ${inquiry.city}`);
+  lines.push('', `🎉 Ocasión: ${inquiry.occasion}`);
+  if (inquiry.eventDate) lines.push(`🗓️ Fecha aproximada: ${inquiry.eventDate}`);
+  if (inquiry.quantity) lines.push(`📦 Cantidad aprox.: ${inquiry.quantity}`);
+  if (inquiry.details) lines.push(`📝 Detalles: ${inquiry.details}`);
+  lines.push('', 'Ya puedes ver y dar seguimiento a esta solicitud en tu panel privado UCQV.');
+  return sendTelegramMessage(lines.join('\n'));
+}
+
 export async function sendTelegramTest() {
   const text = [
     '🤍 ¡Conexión exitosa con Un corazón que vuelve (UCQV)!',

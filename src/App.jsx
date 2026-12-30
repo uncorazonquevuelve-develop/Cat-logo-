@@ -12,13 +12,15 @@ import { AboutSection } from './components/AboutSection';
 import { EventsSection } from './components/EventsSection';
 import { HowItWorksStrip } from './components/HowItWorksStrip';
 import { Catalog } from './components/Catalog';
+import { SpecialOrderSection } from './components/SpecialOrderSection';
 import { ProductModal } from './components/ProductModal';
 import { OrderDrawer } from './components/OrderDrawer';
 import { MobileOrderBar } from './components/MobileOrderBar';
 import { Footer } from './components/Footer';
 
 export function App() {
-  const { products, categories, hero, about, events } = useCatalogData();
+  const { products, categories, hero, about, events, upcomingEvents, specialOrders } =
+    useCatalogData();
   const pouchProducts = useMemo(
     () => getAvailablePouchProducts(products, categories),
     [products, categories]
@@ -76,7 +78,7 @@ export function App() {
           onExploreCatalog={handleExploreCatalog}
         />
         <AboutSection about={about} onExploreCatalog={handleExploreCatalog} />
-        <EventsSection events={events} onExploreCatalog={handleExploreCatalog} />
+        <EventsSection events={events} upcomingEvents={upcomingEvents} />
         <HowItWorksStrip />
         <Catalog
           products={products}
@@ -89,6 +91,7 @@ export function App() {
           onInspectProduct={setSelectedProduct}
           onOpenOrder={() => openOrderDrawer('review')}
         />
+        <SpecialOrderSection specialOrders={specialOrders} />
       </main>
 
       <Footer

@@ -5,11 +5,15 @@ import crypto from 'node:crypto';
 import { ROOT_DIR, SERVER_CONFIG } from './config/env.js';
 import {
   DELIVERY_METHODS,
+  INQUIRY_STATUSES,
   ORDER_SOURCES,
   UPLOADS_DIR,
+  createInquiry,
   createOrUpdateOrder,
+  deleteInquiryAdmin,
   deleteOrderAdmin,
   deleteProduct,
+  deleteUpcomingEvent,
   ensureCloudLoaded,
   flushCloudPersistence,
   getDashboardStats,
@@ -18,9 +22,11 @@ import {
   initStore,
   readStore,
   saveCategories,
+  updateInquiryAdmin,
   updateOrderAdmin,
   updateSiteContent,
   upsertProduct,
+  upsertUpcomingEvent,
 } from './services/storeService.js';
 import {
   getCloudHealth,
@@ -31,6 +37,7 @@ import {
   detectLatestChatId,
   getTelegramStatus,
   saveTelegramSettings,
+  sendInquiryAlert,
   sendOrderAlert,
   sendTelegramTest,
 } from './services/telegramService.js';
@@ -197,6 +204,20 @@ export function createAdminServer() {
         return sendJson(res, 200, { tracking });
       }
 
+      if (method === 'POST' && pathname === '/api/inquiries') {
+        await ensureCloudLoaded();
+        const body = await readJsonBody(req);
+        if (!body.name || !body.phone || !body.email) {
+          return sendJson(res, 400, {
+            error: 'Completa nombre, teléfono y correo electrónico para poder contactarte.',
+          });
+        }
+        const inquiry = createInquiry(body);
+        await flushCloudPersistence();
+        const telegramResult = await sendInquiryAlert(inquiry);
+        return sendJson(res, 201, { inquiry, telegram: telegramResult });
+      }
+
       if (method === 'POST' && pathname === '/api/orders') {
         const body = await readJsonBody(req);
         if (!Array.isArray(body.items) || body.items.length === 0) {
@@ -319,7 +340,63 @@ export function createAdminServer() {
 
         if (method === 'GET' && pathname === '/api/admin/catalog') {
           await ensureCloudLoaded();
-          return sendJson(res, 200, getPublicCatalog());
+          const store = readStore();
+          return sendJson(res, 200, {
+            ...getPublicCatalog(),
+            upcomingEvents: store.upcomingEvents || [],
+          });
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/events') {
+          const body = await readJsonBody(req);
+          if (!body.title) {
+            return sendJson(res, 400, { error: 'El título del evento es obligatorio.' });
+          }
+          const created = upsertUpcomingEvent(body, null);
+          await flushCloudPersistence();
+          return sendJson(res, 201, { event: created });
+        }
+
+        if (method === 'PUT' && pathname.startsWith('/api/admin/events/')) {
+          const id = decodeURIComponent(pathname.replace('/api/admin/events/', ''));
+          const body = await readJsonBody(req);
+          const updated = upsertUpcomingEvent(body, id);
+          await flushCloudPersistence();
+          return sendJson(res, 200, { event: updated });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/admin/events/')) {
+          const id = decodeURIComponent(pathname.replace('/api/admin/events/', ''));
+          const ok = deleteUpcomingEvent(id);
+          if (!ok) return sendJson(res, 404, { error: 'Evento no encontrado.' });
+          await flushCloudPersistence();
+          return sendJson(res, 200, { deleted: true });
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/inquiries') {
+          await ensureCloudLoaded();
+          const store = readStore();
+          return sendJson(res, 200, {
+            inquiries: store.inquiries || [],
+            statuses: INQUIRY_STATUSES,
+          });
+        }
+
+        if (method === 'PATCH' && pathname.startsWith('/api/admin/inquiries/')) {
+          const id = decodeURIComponent(pathname.replace('/api/admin/inquiries/', ''));
+          const body = await readJsonBody(req);
+          const updated = updateInquiryAdmin(id, body);
+          if (!updated) return sendJson(res, 404, { error: 'Solicitud no encontrada.' });
+          await flushCloudPersistence();
+          return sendJson(res, 200, { inquiry: updated });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/admin/inquiries/')) {
+          const id = decodeURIComponent(pathname.replace('/api/admin/inquiries/', ''));
+          const ok = deleteInquiryAdmin(id);
+          if (!ok) return sendJson(res, 404, { error: 'Solicitud no encontrada.' });
+          await flushCloudPersistence();
+          return sendJson(res, 200, { deleted: true });
         }
 
         if (method === 'POST' && pathname === '/api/admin/products') {

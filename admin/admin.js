@@ -32,12 +32,13 @@ const state = {
     { key: 'whatsapp', label: 'WhatsApp' },
     { key: 'presencial', label: 'En persona / Evento' },
   ],
-  catalog: { products: [], categories: [], hero: {}, about: {}, events: {} },
+  catalog: { products: [], categories: [], hero: {}, about: {}, events: {}, upcomingEvents: [] },
+  inquiries: [],
+  inquiryStatuses: [],
   telegram: {},
   draftCategories: [],
   heroImage: '',
   aboutImage: '',
-  eventsImage: '',
   draftProductImages: [],
   draftCustomImages: [],
   manualOrderItems: [],
@@ -50,6 +51,7 @@ const TAB_TITLES = {
   dashboard: 'Dashboard',
   orders: 'Pedidos recibidos y manuales',
   calendar: 'Calendario de producción y entregas',
+  inquiries: 'Solicitudes de recuerdos y pedidos especiales',
   products: 'Productos y Stock',
   site: 'Categorías, Inicio, Nosotros y Eventos',
   telegram: 'Bot de Telegram',
@@ -165,11 +167,12 @@ async function uploadImageFile(file) {
 // ============================================================================
 
 async function loadAllData() {
-  const [dashboard, ordersRes, catalog, telegram] = await Promise.all([
+  const [dashboard, ordersRes, catalog, telegram, inquiriesRes] = await Promise.all([
     api('/api/admin/dashboard'),
     api('/api/admin/orders'),
     api('/api/admin/catalog'),
     api('/api/admin/telegram'),
+    api('/api/admin/inquiries'),
   ]);
 
   state.dashboard = dashboard;
@@ -182,17 +185,19 @@ async function loadAllData() {
     state.orderSources = ordersRes.orderSources;
   }
   state.catalog = catalog;
+  state.inquiries = inquiriesRes.inquiries || [];
+  state.inquiryStatuses = inquiriesRes.statuses || [];
   state.telegram = telegram;
   state.draftCategories = (catalog.categories || []).filter((c) => c.id !== 'todos');
   state.heroImage = catalog.hero?.image || '/assets/products/hero-collection.jpg';
   state.aboutImage = catalog.about?.image || '/assets/products/detalle-cajita.jpg';
-  state.eventsImage = catalog.events?.image || '/assets/products/rosario-olivo.jpg';
 
   updateSidebarBadges();
   renderDashboard();
   renderOrdersFilters();
   renderOrders();
   renderCalendar();
+  renderInquiries();
   renderProductsFilters();
   renderProducts();
   renderSiteEditor();
@@ -216,6 +221,17 @@ function updateSidebarBadges() {
     calBadge.classList.remove('hidden');
   } else {
     calBadge.classList.add('hidden');
+  }
+
+  const newInquiries = state.dashboard?.summary?.newInquiriesCount || 0;
+  const inqBadge = document.getElementById('nav-inquiries-badge');
+  if (inqBadge) {
+    if (newInquiries > 0) {
+      inqBadge.textContent = String(newInquiries);
+      inqBadge.classList.remove('hidden');
+    } else {
+      inqBadge.classList.add('hidden');
+    }
   }
 }
 
@@ -1124,6 +1140,70 @@ function closeProductModal() {
 // RENDER: CATEGORÍAS, INICIO Y NOSOTROS
 // ============================================================================
 
+function renderInquiries() {
+  const container = document.getElementById('inquiries-list');
+  if (!container) return;
+  if (!state.inquiries || state.inquiries.length === 0) {
+    container.innerHTML = `<div class="card"><p class="muted">Todavía no hay solicitudes de pedidos especiales o recuerdos. Cuando alguien llene el formulario al final de tu catálogo, aparecerá aquí y te avisará tu bot de Telegram.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = state.inquiries
+    .map((inq) => {
+      const igClean = (inq.instagram || '').replace(/^@/, '');
+      const igHref = igClean ? `https://www.instagram.com/${encodeURIComponent(igClean)}/` : '';
+      const statusLabel = getLabel(state.inquiryStatuses, inq.status, inq.status);
+      return `
+        <article class="order-card" data-inquiry-id="${escapeHtml(inq.id)}">
+          <div class="order-card__head">
+            <div>
+              <h3 class="order-card__folio">${escapeHtml(inq.occasion)} · ${escapeHtml(inq.name)}</h3>
+              <span class="muted small">${escapeHtml(inq.id)} · Recibida el ${escapeHtml(inq.formattedDate)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="pill ${inq.status === 'nueva' ? 'pill--unconfirmed' : inq.status === 'confirmada' ? 'pill--delivered' : 'pill--partial'}">${escapeHtml(statusLabel)}</span>
+              <button type="button" class="btn btn--danger btn--sm js-delete-inquiry" data-id="${escapeHtml(inq.id)}">Eliminar</button>
+            </div>
+          </div>
+
+          <div class="order-card__grid">
+            <div class="order-card__contact">
+              <p class="order-card__section-title">Datos de contacto</p>
+              <span><strong>Teléfono:</strong> ${escapeHtml(inq.phone)}</span>
+              <span><strong>Correo:</strong> ${escapeHtml(inq.email)}</span>
+              ${inq.instagram ? `<span><strong>Instagram:</strong> <a href="${igHref}" target="_blank" rel="noopener noreferrer" class="link-btn">${escapeHtml(inq.instagram)} ↗</a></span>` : ''}
+              ${inq.city ? `<span><strong>Ciudad:</strong> ${escapeHtml(inq.city)}</span>` : ''}
+            </div>
+            <div class="order-card__contact">
+              <p class="order-card__section-title">Detalles de la celebración</p>
+              <span><strong>Ocasión:</strong> ${escapeHtml(inq.occasion)}</span>
+              ${inq.eventDate ? `<span><strong>Fecha aprox.:</strong> ${escapeHtml(formatLongDate(inq.eventDate))}</span>` : ''}
+              ${inq.quantity ? `<span><strong>Piezas aprox.:</strong> ${escapeHtml(inq.quantity)}</span>` : ''}
+              ${inq.details ? `<span><strong>Mensaje:</strong> ${escapeHtml(inq.details)}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="order-card__controls" style="grid-template-columns: 1fr 1.6fr auto;">
+            <label class="field">
+              <span>Estado</span>
+              <select class="input js-inq-status">
+                ${state.inquiryStatuses
+                  .map((s) => `<option value="${escapeHtml(s.key)}" ${s.key === inq.status ? 'selected' : ''}>${escapeHtml(s.label)}</option>`)
+                  .join('')}
+              </select>
+            </label>
+            <label class="field">
+              <span>Notas internas UCQV</span>
+              <input type="text" class="input js-inq-notes" placeholder="Ej. Cotización enviada por Instagram..." value="${escapeHtml(inq.ownerNotes || '')}" />
+            </label>
+            <button type="button" class="btn btn--primary js-save-inquiry">Guardar</button>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
 function renderSiteEditor() {
   const catWrap = document.getElementById('categories-editor');
   catWrap.innerHTML = state.draftCategories
@@ -1151,14 +1231,56 @@ function renderSiteEditor() {
   document.getElementById('about-story-input').value = (about.paragraphs || []).join('\n\n');
   document.getElementById('about-quote-input').value = about.quote || '';
 
-  const events = state.catalog.events || {};
-  document.getElementById('events-preview').src = state.eventsImage;
-  document.getElementById('events-eyebrow-input').value = events.eyebrow || '';
-  document.getElementById('events-title-input').value = events.title || '';
-  document.getElementById('events-lead-input').value = events.lead || '';
-  document.getElementById('events-desc-input').value = events.description || '';
-  document.getElementById('events-occasions-input').value = (events.occasions || []).join(', ');
-  document.getElementById('events-note-input').value = events.note || '';
+  const eventsListEl = document.getElementById('admin-events-list');
+  const eventsArr = state.catalog.upcomingEvents || [];
+  if (eventsArr.length === 0) {
+    eventsListEl.innerHTML = `<p class="muted" style="margin:0;">Sin eventos publicados por ahora. En tu página pública se muestra automáticamente <strong>“Próximamente”</strong>.</p>`;
+  } else {
+    eventsListEl.innerHTML = eventsArr
+      .map(
+        (ev) => `
+        <div class="status-row" style="gap:12px;">
+          <div>
+            <strong>${escapeHtml(ev.title)}</strong>
+            ${ev.visible === false ? '<span class="pill" style="margin-left:6px">Oculto</span>' : '<span class="pill pill--ok" style="margin-left:6px">Visible</span>'}
+            <div class="muted small">
+              ${ev.date ? escapeHtml(formatLongDate(ev.date)) : 'Fecha por definir'}
+              ${ev.time ? ` · ${escapeHtml(ev.time)}` : ''}
+              ${ev.location ? ` · ${escapeHtml(ev.location)}` : ''}
+            </div>
+          </div>
+          <button type="button" class="btn btn--outline btn--sm js-edit-event" data-event-id="${escapeHtml(ev.id)}">
+            Editar
+          </button>
+        </div>
+      `
+      )
+      .join('');
+  }
+}
+
+function openEventModal(ev = null) {
+  const isNew = !ev;
+  document.getElementById('event-modal-title').textContent = isNew
+    ? 'Agregar próximo evento'
+    : `Editar evento: ${ev.title}`;
+  document.getElementById('evt-id').value = ev?.id || '';
+  document.getElementById('evt-title').value = ev?.title || '';
+  document.getElementById('evt-date').value = ev?.date || '';
+  document.getElementById('evt-time').value = ev?.time || '';
+  document.getElementById('evt-location').value = ev?.location || '';
+  document.getElementById('evt-badge').value = ev?.badge || '';
+  document.getElementById('evt-description').value = ev?.description || '';
+  document.getElementById('evt-visible').checked = ev ? ev.visible !== false : true;
+  document.getElementById('evt-image-url').value = ev?.image || '';
+  document.getElementById('evt-image-preview').src =
+    ev?.image || '/assets/products/hero-collection.jpg';
+  document.getElementById('delete-event-btn').classList.toggle('hidden', isNew);
+  document.getElementById('event-modal').classList.remove('hidden');
+}
+
+function closeEventModal() {
+  document.getElementById('event-modal').classList.add('hidden');
 }
 
 // ============================================================================
@@ -1674,13 +1796,107 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('events-file-input').addEventListener('change', async (e) => {
+  // Cotizaciones / solicitudes especiales
+  document.getElementById('inquiries-list').addEventListener('click', async (e) => {
+    if (e.target.classList.contains('js-delete-inquiry')) {
+      const id = e.target.dataset.id;
+      if (!window.confirm('¿Eliminar esta solicitud?')) return;
+      try {
+        await api(`/api/admin/inquiries/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await loadAllData();
+        showToast('Solicitud eliminada');
+      } catch (err) {
+        showToast(err.message);
+      }
+      return;
+    }
+
+    if (e.target.classList.contains('js-save-inquiry')) {
+      const card = e.target.closest('.order-card');
+      const id = card.dataset.inquiryId;
+      try {
+        await api(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: card.querySelector('.js-inq-status').value,
+            ownerNotes: card.querySelector('.js-inq-notes').value,
+          }),
+        });
+        await loadAllData();
+        showToast('Solicitud actualizada ✓');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+  });
+
+  // Próximos eventos UCQV (CRUD)
+  document.getElementById('new-event-btn').addEventListener('click', () => openEventModal(null));
+  document.getElementById('close-event-modal').addEventListener('click', closeEventModal);
+  document.getElementById('cancel-event-btn').addEventListener('click', closeEventModal);
+  document.getElementById('admin-events-list').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-edit-event')) {
+      const ev = (state.catalog.upcomingEvents || []).find((x) => x.id === e.target.dataset.eventId);
+      if (ev) openEventModal(ev);
+    }
+  });
+
+  document.getElementById('evt-file-input').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      state.eventsImage = await uploadImageFile(file);
-      document.getElementById('events-preview').src = state.eventsImage;
-      showToast('Foto de Eventos subida (recuerda presionar Guardar apartado Eventos)');
+      const url = await uploadImageFile(file);
+      document.getElementById('evt-image-url').value = url;
+      document.getElementById('evt-image-preview').src = url;
+      showToast('Foto del evento subida ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('event-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('evt-id').value;
+    const payload = {
+      title: document.getElementById('evt-title').value.trim(),
+      date: document.getElementById('evt-date').value,
+      time: document.getElementById('evt-time').value.trim(),
+      location: document.getElementById('evt-location').value.trim(),
+      badge: document.getElementById('evt-badge').value.trim(),
+      description: document.getElementById('evt-description').value.trim(),
+      image: document.getElementById('evt-image-url').value.trim(),
+      visible: document.getElementById('evt-visible').checked,
+    };
+
+    try {
+      if (id) {
+        await api(`/api/admin/events/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('Evento actualizado ✓');
+      } else {
+        await api('/api/admin/events', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('Evento agregado ✓');
+      }
+      closeEventModal();
+      await loadAllData();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('delete-event-btn').addEventListener('click', async () => {
+    const id = document.getElementById('evt-id').value;
+    if (!id || !window.confirm('¿Eliminar este evento?')) return;
+    try {
+      await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      closeEventModal();
+      await loadAllData();
+      showToast('Evento eliminado');
     } catch (err) {
       showToast(err.message);
     }
@@ -1729,35 +1945,6 @@ function bindEvents() {
       });
       await loadAllData();
       showToast('Apartado Nosotros guardado correctamente ✓');
-    } catch (err) {
-      showToast(err.message);
-    }
-  });
-
-  document.getElementById('save-events-btn').addEventListener('click', async () => {
-    const occasions = document
-      .getElementById('events-occasions-input')
-      .value.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    try {
-      await api('/api/admin/site', {
-        method: 'PUT',
-        body: JSON.stringify({
-          events: {
-            image: state.eventsImage,
-            eyebrow: document.getElementById('events-eyebrow-input').value.trim(),
-            title: document.getElementById('events-title-input').value.trim(),
-            lead: document.getElementById('events-lead-input').value.trim(),
-            description: document.getElementById('events-desc-input').value.trim(),
-            occasions,
-            note: document.getElementById('events-note-input').value.trim(),
-          },
-        }),
-      });
-      await loadAllData();
-      showToast('Apartado Eventos guardado correctamente ✓');
     } catch (err) {
       showToast(err.message);
     }

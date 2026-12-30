@@ -60,8 +60,13 @@ function buildInitialStore() {
     },
     events: {
       ...BRAND_CONFIG.events,
-      occasions: [...BRAND_CONFIG.events.occasions],
     },
+    upcomingEvents: [],
+    specialOrders: {
+      ...BRAND_CONFIG.specialOrders,
+      occasions: [...BRAND_CONFIG.specialOrders.occasions],
+    },
+    inquiries: [],
     orders: [],
   };
 }
@@ -164,6 +169,8 @@ export function writeStore(store) {
  * categorías, portada, Nosotros y Eventos — NUNCA incluye pedidos ni secretos.
  */
 export function syncPublicCatalogSnapshot(store) {
+  const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
+    .filter((ev) => ev.visible !== false);
   const publicPayload = {
     updatedAt: new Date().toISOString(),
     categories: store.categories,
@@ -171,6 +178,8 @@ export function syncPublicCatalogSnapshot(store) {
     hero: store.hero,
     about: store.about,
     events: store.events,
+    upcomingEvents: visibleEvents,
+    specialOrders: store.specialOrders || BRAND_CONFIG.specialOrders,
   };
   fs.writeFileSync(
     PUBLIC_SNAPSHOT_PATH,
@@ -181,12 +190,16 @@ export function syncPublicCatalogSnapshot(store) {
 
 export function getPublicCatalog() {
   const store = readStore();
+  const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
+    .filter((ev) => ev.visible !== false);
   return {
     categories: store.categories,
     products: store.products,
     hero: store.hero,
     about: store.about,
     events: store.events,
+    upcomingEvents: visibleEvents,
+    specialOrders: store.specialOrders || BRAND_CONFIG.specialOrders,
   };
 }
 
@@ -617,7 +630,111 @@ export function saveCategories(categoriesList) {
   return store.categories;
 }
 
-export function updateSiteContent({ hero, about, events }) {
+export function upsertUpcomingEvent(eventInput, existingId = null) {
+  const store = readStore();
+  if (!Array.isArray(store.upcomingEvents)) store.upcomingEvents = [];
+
+  const id = existingId || eventInput.id || `evt-${Date.now().toString(36)}`;
+  const record = {
+    id,
+    title: String(eventInput.title || '').trim(),
+    date: sanitizeDateString(eventInput.date),
+    time: String(eventInput.time || '').trim(),
+    location: String(eventInput.location || '').trim(),
+    description: String(eventInput.description || '').trim(),
+    badge: String(eventInput.badge || '').trim(),
+    image: String(eventInput.image || '').trim(),
+    visible: eventInput.visible !== false,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const idx = store.upcomingEvents.findIndex((ev) => ev.id === id);
+  if (idx !== -1) {
+    store.upcomingEvents[idx] = record;
+  } else {
+    store.upcomingEvents.push(record);
+  }
+  store.upcomingEvents.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  writeStore(store);
+  return record;
+}
+
+export function deleteUpcomingEvent(eventId) {
+  const store = readStore();
+  if (!Array.isArray(store.upcomingEvents)) return false;
+  const before = store.upcomingEvents.length;
+  store.upcomingEvents = store.upcomingEvents.filter((ev) => ev.id !== eventId);
+  if (store.upcomingEvents.length === before) return false;
+  writeStore(store);
+  return true;
+}
+
+export const INQUIRY_STATUSES = [
+  { key: 'nueva', label: 'Nueva solicitud' },
+  { key: 'contactada', label: 'Contactada' },
+  { key: 'cotizada', label: 'Cotizada' },
+  { key: 'confirmada', label: 'Confirmada' },
+  { key: 'cerrada', label: 'Cerrada' },
+];
+
+export function createInquiry(input) {
+  const store = readStore();
+  if (!Array.isArray(store.inquiries)) store.inquiries = [];
+  const nowIso = new Date().toISOString();
+
+  const record = {
+    id: `COT-${String(store.inquiries.length + 1).padStart(3, '0')}-${Date.now().toString(36).slice(-3).toUpperCase()}`,
+    createdAt: nowIso,
+    formattedDate: formatOrderDate(nowIso),
+    status: 'nueva',
+    name: String(input.name || '').trim(),
+    phone: String(input.phone || '').trim(),
+    email: String(input.email || '').trim().toLowerCase(),
+    instagram: normalizeHandle(input.instagram),
+    city: String(input.city || '').trim(),
+    occasion: String(input.occasion || 'Otro pedido especial').trim(),
+    eventDate: sanitizeDateString(input.eventDate),
+    quantity: String(input.quantity || '').trim(),
+    details: String(input.details || '').trim(),
+    ownerNotes: '',
+  };
+
+  store.inquiries.unshift(record);
+  writeStore(store);
+  return record;
+}
+
+export function updateInquiryAdmin(id, patch) {
+  const store = readStore();
+  if (!Array.isArray(store.inquiries)) return null;
+  const idx = store.inquiries.findIndex((i) => i.id === id);
+  if (idx === -1) return null;
+
+  const valid = new Set(INQUIRY_STATUSES.map((s) => s.key));
+  const current = store.inquiries[idx];
+  const updated = {
+    ...current,
+    status: patch.status && valid.has(patch.status) ? patch.status : current.status,
+    ownerNotes:
+      patch.ownerNotes !== undefined ? String(patch.ownerNotes) : current.ownerNotes || '',
+    updatedAt: new Date().toISOString(),
+  };
+  store.inquiries[idx] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function deleteInquiryAdmin(id) {
+  const store = readStore();
+  if (!Array.isArray(store.inquiries)) return false;
+  const before = store.inquiries.length;
+  store.inquiries = store.inquiries.filter((i) => i.id !== id);
+  if (store.inquiries.length === before) return false;
+  writeStore(store);
+  return true;
+}
+
+export function updateSiteContent({ hero, about, events, specialOrders }) {
   const store = readStore();
   if (hero && typeof hero === 'object') {
     store.hero = {
@@ -646,13 +763,21 @@ export function updateSiteContent({ hero, about, events }) {
     store.events = {
       ...store.events,
       ...events,
-      occasions: Array.isArray(events.occasions)
-        ? events.occasions.map((item) => String(item).trim()).filter(Boolean)
-        : store.events.occasions,
+    };
+  }
+  if (specialOrders && typeof specialOrders === 'object') {
+    store.specialOrders = {
+      ...(store.specialOrders || BRAND_CONFIG.specialOrders),
+      ...specialOrders,
     };
   }
   writeStore(store);
-  return { hero: store.hero, about: store.about, events: store.events };
+  return {
+    hero: store.hero,
+    about: store.about,
+    events: store.events,
+    specialOrders: store.specialOrders,
+  };
 }
 
 export function getDashboardStats() {
@@ -747,6 +872,7 @@ export function getDashboardStats() {
       totalProducts: store.products.length,
       outOfStockCount: store.products.filter((p) => !p.available || (Number(p.stock) || 0) === 0).length,
       scheduledDeliveriesCount,
+      newInquiriesCount: (store.inquiries || []).filter((i) => i.status === 'nueva').length,
     },
     topProducts,
     statusBreakdown,

@@ -60,6 +60,10 @@
             Calendario
             <span id="nav-calendar-badge" class="nav-badge nav-badge--sage hidden">0</span>
           </button>
+          <button type="button" class="nav-btn" data-tab="inquiries">
+            Cotizaciones
+            <span id="nav-inquiries-badge" class="nav-badge hidden">0</span>
+          </button>
           <button type="button" class="nav-btn" data-tab="products">
             Productos y Stock
           </button>
@@ -228,6 +232,17 @@
           </div>
         </section>
 
+        <!-- TAB 2C: SOLICITUDES DE PEDIDOS ESPECIALES / RECUERDOS -->
+        <section id="tab-inquiries" class="tab-panel hidden">
+          <div class="card" style="margin-bottom: 18px">
+            <p class="muted" style="margin: 0">
+              Aquí aparecen las solicitudes que envían desde el formulario de
+              <strong>Pedidos especiales y recuerdos</strong> al final de tu página (bautizos, bodas, primeras comuniones, etc.).
+            </p>
+          </div>
+          <div id="inquiries-list" class="orders-list"></div>
+        </section>
+
         <!-- TAB 3: PRODUCTOS Y STOCK -->
         <section id="tab-products" class="tab-panel hidden">
           <div class="toolbar">
@@ -364,64 +379,18 @@
             </div>
           </div>
 
-          <!-- Sección Eventos -->
+          <!-- Sección Eventos (Próximos eventos / bazares UCQV) -->
           <div class="card" style="margin-top: 24px">
             <div class="card__head">
-              <h2>Apartado “Eventos”</h2>
-              <span class="muted">Recuerdos y pedidos para celebraciones especiales</span>
-            </div>
-
-            <div class="photo-upload-row">
-              <img id="events-preview" src="" alt="Vista previa Eventos" class="photo-preview" />
-              <div class="photo-upload-controls">
-                <label class="btn btn--outline">
-                  Cambiar foto de Eventos
-                  <input id="events-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-                </label>
-                <p class="muted small">Fotografía destacada en la sección Eventos de la página principal.</p>
+              <div>
+                <h2>Próximos eventos (bazares y encuentros UCQV)</h2>
+                <span class="muted">Si no agregas ninguno, tu página muestra automáticamente “Próximamente”.</span>
               </div>
-            </div>
-
-            <div class="form-grid-2">
-              <label class="field">
-                <span>Etiqueta superior</span>
-                <input id="events-eyebrow-input" type="text" class="input" />
-              </label>
-              <label class="field">
-                <span>Título principal</span>
-                <input id="events-title-input" type="text" class="input" />
-              </label>
-            </div>
-
-            <div class="form-stack" style="margin-top: 12px">
-              <label class="field">
-                <span>Frase introductoria destacada</span>
-                <textarea id="events-lead-input" class="input textarea" rows="2"></textarea>
-              </label>
-              <label class="field">
-                <span>Descripción de lo que ofrecen para eventos</span>
-                <textarea id="events-desc-input" class="input textarea" rows="3"></textarea>
-              </label>
-              <label class="field">
-                <span>Tipos de eventos (separados por coma)</span>
-                <input
-                  id="events-occasions-input"
-                  type="text"
-                  class="input"
-                  placeholder="Bautizos, Primeras Comuniones, Confirmaciones, Bodas..."
-                />
-              </label>
-              <label class="field">
-                <span>Nota adicional (ej. anticipación recomendada)</span>
-                <input id="events-note-input" type="text" class="input" />
-              </label>
-            </div>
-
-            <div class="card__actions">
-              <button type="button" id="save-events-btn" class="btn btn--primary">
-                Guardar apartado Eventos
+              <button type="button" id="new-event-btn" class="btn btn--primary btn--sm">
+                + Agregar evento
               </button>
             </div>
+            <div id="admin-events-list" class="orders-list"></div>
           </div>
         </section>
 
@@ -510,6 +479,76 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <!-- MODAL CREAR / EDITAR EVENTO UCQV -->
+    <div id="event-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-card__head">
+          <h2 id="event-modal-title">Agregar evento</h2>
+          <button type="button" id="close-event-modal" class="icon-btn" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="event-form" class="modal-card__body">
+          <input id="evt-id" type="hidden" />
+          <div class="photo-upload-row">
+            <img id="evt-image-preview" src="/assets/products/hero-collection.jpg" alt="Foto del evento" class="photo-preview" />
+            <div class="photo-upload-controls">
+              <label class="btn btn--outline btn--sm">
+                Subir foto del evento (opcional)
+                <input id="evt-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              </label>
+              <input id="evt-image-url" type="text" class="input" placeholder="Opcional: URL de foto" />
+            </div>
+          </div>
+
+          <label class="field">
+            <span>Nombre del evento *</span>
+            <input id="evt-title" type="text" class="input" placeholder="Ej. Bazar de Primavera UCQV" required />
+          </label>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Fecha</span>
+              <input id="evt-date" type="date" class="input" />
+            </label>
+            <label class="field">
+              <span>Horario</span>
+              <input id="evt-time" type="text" class="input" placeholder="Ej. 10:00 am – 6:00 pm" />
+            </label>
+          </div>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Lugar / Dirección</span>
+              <input id="evt-location" type="text" class="input" placeholder="Ej. Jardín San Marcos, Ags." />
+            </label>
+            <label class="field">
+              <span>Etiqueta opcional</span>
+              <input id="evt-badge" type="text" class="input" placeholder="Ej. Entrada libre" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Descripción del evento</span>
+            <textarea id="evt-description" class="input textarea" rows="3" placeholder="Cuenta brevemente qué encontrarán en este evento..."></textarea>
+          </label>
+
+          <label class="checkbox-row">
+            <input id="evt-visible" type="checkbox" checked />
+            <span>Mostrar visible en la página pública</span>
+          </label>
+
+          <div class="modal-card__footer">
+            <button type="button" id="delete-event-btn" class="btn btn--danger hidden">
+              Eliminar evento
+            </button>
+            <div style="display:flex; gap:10px; margin-left:auto;">
+              <button type="button" id="cancel-event-btn" class="btn btn--outline">Cancelar</button>
+              <button type="submit" class="btn btn--primary">Guardar evento</button>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- MODAL NUEVO PEDIDO MANUAL -->

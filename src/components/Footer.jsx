@@ -81,6 +81,13 @@ export function Footer({ onOpenOrder, onOpenTracker }) {
             <button
               type="button"
               className="site-footer__nav-link"
+              onClick={() => scrollToSection('pedidos-especiales')}
+            >
+              Pedidos especiales
+            </button>
+            <button
+              type="button"
+              className="site-footer__nav-link"
               onClick={() => scrollToSection('como-pedir')}
             >
               Cómo pedir

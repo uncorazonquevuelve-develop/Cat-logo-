@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T18:26:41.352Z",
+  "updatedAt": "2026-12-30T19:25:47.504Z",
   "categories": [
     {
       "id": "todos",
@@ -249,5 +249,22 @@
     "note": "Recomendamos apartar tu evento con anticipación para cuidar cada detalle y personalización.",
     "image": "/assets/products/rosario-olivo.jpg",
     "imageAlt": "Recuerdos religiosos artesanales para eventos especiales de Un corazón que vuelve"
+  },
+  "upcomingEvents": [],
+  "specialOrders": {
+    "eyebrow": "Recuerdos con sentido",
+    "title": "Pedidos especiales y recuerdos",
+    "lead": "¿Tienes un bautizo, primera comunión, confirmación, boda o celebración especial?",
+    "description": "Preparamos recuerdos y detalles personalizados con calma e intención. Déjanos tus datos y lo que tienes en mente para ponernos en contacto contigo, cotizar y compartirte nuestras opciones.",
+    "occasions": [
+      "Bautizo",
+      "Primera Comunión",
+      "Confirmación",
+      "Boda",
+      "Quinceañera",
+      "Misa o aniversario",
+      "Otro pedido especial"
+    ],
+    "note": "Recomendamos escribirnos con anticipación para cuidar cada detalle, tarjeta conmemorativa o bolsita tipo monedero."
   }
 }

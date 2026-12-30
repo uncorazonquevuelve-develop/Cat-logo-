@@ -1029,6 +1029,207 @@ a {
   transform: scale(1.03);
 }
 
+.events-header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.events-coming-soon {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 28px;
+  text-align: center;
+  background-color: var(--ucqv-paper);
+  border: 1px solid var(--border-hairline);
+}
+
+.events-coming-soon__tag {
+  display: inline-block;
+  padding: 5px 16px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(213, 190, 145, 0.8);
+  background-color: var(--ucqv-gold-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ucqv-navy);
+}
+
+.events-coming-soon__text {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--ucqv-navy-soft);
+  margin: 0 0 24px;
+}
+
+.events-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 720px) {
+  .events-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.event-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ucqv-paper);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.event-card__media {
+  aspect-ratio: 16 / 10;
+  background-color: var(--ucqv-linen);
+  overflow: hidden;
+}
+
+.event-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.event-card__body {
+  padding: 22px 24px 24px;
+}
+
+.event-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.event-card__date {
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ucqv-navy);
+}
+
+.event-card__badge {
+  padding: 3px 10px;
+  background-color: var(--ucqv-sage-soft);
+  color: var(--ucqv-sage-deep);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.event-card__title {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin: 0 0 6px;
+  line-height: 1.18;
+}
+
+.event-card__details {
+  font-size: 0.84rem;
+  color: var(--ucqv-muted);
+  margin: 0 0 12px;
+}
+
+.event-card__desc {
+  font-size: 0.9rem;
+  color: var(--ucqv-navy-soft);
+  margin: 0;
+  line-height: 1.65;
+}
+
+/* ==========================================================================
+ * APARTADO INFERIOR: PEDIDOS ESPECIALES Y RECUERDOS (FORMULARIO)
+ * ========================================================================== */
+
+.special-orders-section {
+  padding: 72px 0 96px;
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--ucqv-ivory);
+}
+
+.special-orders-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 36px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .special-orders-layout {
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: 56px;
+  }
+}
+
+.special-orders-card {
+  padding: 28px 22px;
+  background-color: var(--ucqv-paper);
+  border: 1px solid var(--border-hairline);
+}
+
+@media (min-width: 600px) {
+  .special-orders-card {
+    padding: 34px 32px;
+  }
+}
+
+.special-orders-card__title {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 400;
+  margin: 0 0 6px;
+  color: var(--ucqv-navy);
+}
+
+.special-form-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .special-form-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.special-orders-success {
+  text-align: center;
+  padding: 18px 8px;
+}
+
+.special-orders-success h3 {
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
+  font-weight: 400;
+  margin: 14px 0 10px;
+}
+
+.special-orders-success p {
+  font-size: 0.9rem;
+  color: var(--ucqv-navy-soft);
+  margin: 0 0 10px;
+  line-height: 1.65;
+}
+
+.special-orders-ref {
+  display: inline-block;
+  padding: 5px 14px;
+  background-color: var(--ucqv-cream);
+  border: 1px solid var(--border-hairline);
+  font-size: 0.82rem;
+}
+
 /* ==========================================================================
  * TARJETA ORGÁNICA EN FORMA DE HOJA: CÓMO HACER TU PEDIDO
  * (Misma silueta icónica del bloque central de la referencia, en verde salvia UCQV)

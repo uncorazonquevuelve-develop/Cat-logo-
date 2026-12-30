@@ -12,6 +12,8 @@ const DEFAULT_CATALOG_STATE = {
   hero: BRAND_CONFIG.hero,
   about: BRAND_CONFIG.about,
   events: BRAND_CONFIG.events,
+  upcomingEvents: [],
+  specialOrders: BRAND_CONFIG.specialOrders,
   source: 'default',
 };
 
@@ -37,6 +39,13 @@ function mergeCatalogPayload(payload) {
     events: {
       ...BRAND_CONFIG.events,
       ...(payload.events || {}),
+    },
+    upcomingEvents: Array.isArray(payload.upcomingEvents)
+      ? payload.upcomingEvents
+      : [],
+    specialOrders: {
+      ...BRAND_CONFIG.specialOrders,
+      ...(payload.specialOrders || {}),
     },
   };
 }

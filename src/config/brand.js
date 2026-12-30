@@ -59,22 +59,29 @@ export const BRAND_CONFIG = {
     ],
   },
   events: {
-    eyebrow: 'Recuerdos con sentido',
+    eyebrow: 'Encuentros y bazares',
     title: 'Eventos',
-    lead: 'Acompañamos tus celebraciones más especiales con recuerdos y detalles preparados con calma e intención.',
+    comingSoonTitle: 'Próximamente',
+    comingSoonText:
+      'Muy pronto compartiremos aquí las fechas de nuestros próximos bazares, encuentros y eventos presenciales de Un corazón que vuelve.',
+    comingSoonCta: 'Síguenos en Instagram para enterarte primero',
+  },
+  specialOrders: {
+    eyebrow: 'Recuerdos con sentido',
+    title: 'Pedidos especiales y recuerdos',
+    lead: '¿Tienes un bautizo, primera comunión, confirmación, boda o celebración especial?',
     description:
-      'Elaboramos pedidos para recuerdos de eventos con opción de personalización, tarjeta conmemorativa y bolsita tipo monedero. Cuéntanos tu fecha y cuántas piezas necesitas para acompañarte paso a paso.',
+      'Preparamos recuerdos y detalles personalizados con calma e intención. Déjanos tus datos y lo que tienes en mente para ponernos en contacto contigo, cotizar y compartirte nuestras opciones.',
     occasions: [
-      'Bautizos',
-      'Primeras Comuniones',
-      'Confirmaciones',
-      'Bodas',
-      'Quinceañeras',
-      'Misas y aniversarios',
+      'Bautizo',
+      'Primera Comunión',
+      'Confirmación',
+      'Boda',
+      'Quinceañera',
+      'Misa o aniversario',
+      'Otro pedido especial',
     ],
-    note: 'Recomendamos apartar tu evento con anticipación para cuidar cada detalle y personalización.',
-    image: '/assets/products/rosario-olivo.jpg',
-    imageAlt: 'Recuerdos religiosos artesanales para eventos especiales de Un corazón que vuelve',
+    note: 'Recomendamos escribirnos con anticipación para cuidar cada detalle, tarjeta conmemorativa o bolsita tipo monedero.',
   },
   howItWorks: [
     {
