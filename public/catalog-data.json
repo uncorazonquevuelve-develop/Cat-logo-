@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T17:29:43.997Z",
+  "updatedAt": "2026-12-30T17:41:30.164Z",
   "categories": [
     {
       "id": "todos",
@@ -28,6 +28,10 @@
     {
       "id": "detalles-especiales",
       "label": "Detalles especiales"
+    },
+    {
+      "id": "bolsitas-monedero",
+      "label": "Bolsitas monedero"
     }
   ],
   "products": [

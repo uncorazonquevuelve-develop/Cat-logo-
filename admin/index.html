@@ -671,9 +671,28 @@
               <span>Visible como disponible para pedido</span>
             </label>
             <label class="checkbox-row">
+              <input id="prod-includes-pouch" type="checkbox" />
+              <span>Incluye bolsita tipo monedero</span>
+            </label>
+            <label class="checkbox-row">
               <input id="prod-customizable" type="checkbox" />
               <span>Acepta personalización</span>
             </label>
+          </div>
+
+          <div id="prod-pouch-note-box" class="manual-box hidden">
+            <label class="field">
+              <span>Nota de bolsita tipo monedero incluida (opcional)</span>
+              <input
+                id="prod-pouch-note"
+                type="text"
+                class="input"
+                placeholder="Ej. Este detalle incluye una bolsita tipo monedero sin costo adicional. Elige el color que prefieras."
+              />
+            </label>
+            <span class="muted small">
+              Los colores y miniaturas se toman automáticamente de los productos que subas en tu categoría <strong>Bolsitas monedero</strong>.
+            </span>
           </div>
 
           <!-- Imágenes de referencia para personalización (solo visible si Acepta personalización está activo) -->

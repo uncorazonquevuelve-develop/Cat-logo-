@@ -93,12 +93,15 @@ export function OrderNote({
 
         <p className="stationery-note__section-label">Detalle de productos</p>
         <ul className="stationery-note__list">
-          {orderNote.items.map((item) => (
-            <li key={item.id} className="stationery-note__item">
+          {orderNote.items.map((item, idx) => (
+            <li key={item.lineKey || `${item.id}-${idx}`} className="stationery-note__item">
               <div>
                 <span className="stationery-note__item-name">{item.name}</span>
                 <span className="stationery-note__item-meta">
                   {item.quantity} × {formatCurrency(item.price)}
+                  {item.pouchChoice?.name
+                    ? ` · Monedero incluido: ${item.pouchChoice.name}`
+                    : ''}
                 </span>
               </div>
               <span>{formatCurrency(item.lineSubtotal)}</span>

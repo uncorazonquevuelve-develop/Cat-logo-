@@ -1,4 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import {
+  getAvailablePouchProducts,
+  isPouchProduct,
+} from './config/pouchHelper';
 import { useOrder } from './hooks/useOrder';
 import { useCatalogData } from './hooks/useCatalogData';
 import { Header } from './components/Header';
@@ -15,6 +19,10 @@ import { Footer } from './components/Footer';
 
 export function App() {
   const { products, categories, hero, about } = useCatalogData();
+  const pouchProducts = useMemo(
+    () => getAvailablePouchProducts(products, categories),
+    [products, categories]
+  );
 
   const {
     items,
@@ -75,6 +83,7 @@ export function App() {
         <Catalog
           products={products}
           categories={categories}
+          pouchProducts={pouchProducts}
           itemCount={totals.totalQuantity}
           getItemQuantity={getItemQuantity}
           onAddItem={addItem}
@@ -97,6 +106,10 @@ export function App() {
 
       <ProductModal
         product={selectedProduct}
+        pouchProducts={pouchProducts}
+        isSelfPouch={
+          selectedProduct ? isPouchProduct(selectedProduct, categories) : false
+        }
         quantityInOrder={selectedProduct ? getItemQuantity(selectedProduct.id) : 0}
         onClose={() => setSelectedProduct(null)}
         onAdd={addItem}

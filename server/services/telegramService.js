@@ -90,8 +90,11 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
 
   lines.push('', '🛍️ Productos:');
   for (const item of order.items || []) {
+    const pouchSuffix = item.pouchChoice?.name
+      ? ` (Monedero incluido: ${item.pouchChoice.name})`
+      : '';
     lines.push(
-      `• ${item.quantity} × ${item.name} — ${formatMXN(item.lineSubtotal)}`
+      `• ${item.quantity} × ${item.name}${pouchSuffix} — ${formatMXN(item.lineSubtotal)}`
     );
   }
 

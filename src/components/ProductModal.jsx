@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
+import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
 
 export function ProductModal({
   product,
+  pouchProducts = [],
+  isSelfPouch = false,
   quantityInOrder,
   onClose,
   onAdd,
@@ -12,6 +15,8 @@ export function ProductModal({
   const [selectedQty, setSelectedQty] = useState(1);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [zoomedCustomImage, setZoomedCustomImage] = useState(null);
+  const [selectedPouchId, setSelectedPouchId] = useState('');
+  const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
 
   const gallery = useMemo(() => {
     if (!product) return [];
@@ -39,7 +44,9 @@ export function ProductModal({
     setSelectedQty(1);
     setActivePhotoIndex(0);
     setZoomedCustomImage(null);
-  }, [product]);
+    setWantsExtraPouch(false);
+    setSelectedPouchId(pouchProducts[0]?.id || '');
+  }, [product, pouchProducts]);
 
   useEffect(() => {
     if (!product) return undefined;
@@ -67,9 +74,34 @@ export function ProductModal({
   if (!product) return null;
 
   const activePhoto = gallery[activePhotoIndex] || product.image;
+  const selectedPouch =
+    pouchProducts.find((p) => p.id === selectedPouchId) || pouchProducts[0] || null;
+  const showIncludedPouch = Boolean(product.includesPouch) && !isSelfPouch;
+  const showOptionalPouchAddon =
+    !product.includesPouch && !isSelfPouch && pouchProducts.length > 0;
+
+  const extraPouchCost =
+    showOptionalPouchAddon && wantsExtraPouch && selectedPouch
+      ? selectedPouch.price * selectedQty
+      : 0;
+  const totalAddPrice = product.price * selectedQty + extraPouchCost;
 
   const handleConfirmAdd = () => {
-    onAdd(product, selectedQty);
+    if (showIncludedPouch && selectedPouch) {
+      onAdd(product, selectedQty, {
+        pouchChoice: {
+          id: selectedPouch.id,
+          name: selectedPouch.name,
+          image: getProductCoverImage(selectedPouch),
+          included: true,
+        },
+      });
+    } else {
+      onAdd(product, selectedQty);
+      if (showOptionalPouchAddon && wantsExtraPouch && selectedPouch) {
+        onAdd(selectedPouch, selectedQty);
+      }
+    }
     onClose();
   };
 
@@ -175,6 +207,119 @@ export function ProductModal({
               </div>
             )}
 
+            {/* CASO A: El producto SÍ incluye bolsita tipo monedero */}
+            {showIncludedPouch && (
+              <div className="product-modal__box product-modal__box--pouch">
+                <strong>Incluye bolsita tipo monedero</strong>
+                <span>
+                  {product.pouchNote ||
+                    'Este detalle incluye una bolsita tipo monedero sin costo adicional. Elige el color que más te guste.'}
+                </span>
+
+                {pouchProducts.length > 0 ? (
+                  <div className="pouch-picker">
+                    <p className="pouch-picker__label">
+                      Color de tu monedero incluido:{' '}
+                      <em>{selectedPouch?.name || ''}</em>
+                    </p>
+                    <div className="pouch-picker__grid">
+                      {pouchProducts.map((pouch) => {
+                        const isPicked = selectedPouch?.id === pouch.id;
+                        return (
+                          <button
+                            key={pouch.id}
+                            type="button"
+                            className={`pouch-swatch ${
+                              isPicked ? 'pouch-swatch--selected' : ''
+                            }`}
+                            onClick={() => setSelectedPouchId(pouch.id)}
+                            aria-pressed={isPicked}
+                          >
+                            <div className="pouch-swatch__img-wrap">
+                              <img
+                                src={resolvePublicUrl(getProductCoverImage(pouch))}
+                                alt={pouch.name}
+                              />
+                              {isPicked && (
+                                <span className="pouch-swatch__check" aria-hidden="true">
+                                  ✓
+                                </span>
+                              )}
+                            </div>
+                            <span className="pouch-swatch__name">{pouch.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="pouch-picker__empty">
+                    Al generar tu pedido puedes indicarnos el tono que prefieres en
+                    las notas.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* CASO B: El producto NO incluye monedero, pero puede comprarlo aparte */}
+            {showOptionalPouchAddon && (
+              <div className="product-modal__box product-modal__box--pouch-addon">
+                <strong>¿Te gustaría agregar una bolsita tipo monedero?</strong>
+                <label className="pouch-addon-toggle">
+                  <input
+                    type="checkbox"
+                    checked={wantsExtraPouch}
+                    onChange={(e) => setWantsExtraPouch(e.target.checked)}
+                  />
+                  <span>
+                    Sí, agregar bolsita monedero{' '}
+                    {selectedPouch ? `(+${formatCurrency(selectedPouch.price)} c/u)` : ''}
+                  </span>
+                </label>
+
+                {wantsExtraPouch && (
+                  <div className="pouch-picker">
+                    <p className="pouch-picker__label">
+                      Elige el color de tu bolsita:{' '}
+                      <em>{selectedPouch?.name || ''}</em>
+                    </p>
+                    <div className="pouch-picker__grid">
+                      {pouchProducts.map((pouch) => {
+                        const isPicked = selectedPouch?.id === pouch.id;
+                        return (
+                          <button
+                            key={pouch.id}
+                            type="button"
+                            className={`pouch-swatch ${
+                              isPicked ? 'pouch-swatch--selected' : ''
+                            }`}
+                            onClick={() => setSelectedPouchId(pouch.id)}
+                            aria-pressed={isPicked}
+                          >
+                            <div className="pouch-swatch__img-wrap">
+                              <img
+                                src={resolvePublicUrl(getProductCoverImage(pouch))}
+                                alt={pouch.name}
+                              />
+                              {isPicked && (
+                                <span className="pouch-swatch__check" aria-hidden="true">
+                                  ✓
+                                </span>
+                              )}
+                            </div>
+                            <span className="pouch-swatch__name">{pouch.name}</span>
+                            <span className="pouch-swatch__price">
+                              +{formatCurrency(pouch.price)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {product.customizable &&
               (product.customizationOptions || customizationImages.length > 0) && (
                 <div className="product-modal__box">
@@ -242,8 +387,7 @@ export function ProductModal({
                     className="btn btn--primary btn--full"
                     onClick={handleConfirmAdd}
                   >
-                    Agregar a mi pedido ·{' '}
-                    {formatCurrency(product.price * selectedQty)}
+                    Agregar a mi pedido · {formatCurrency(totalAddPrice)}
                   </button>
 
                   {quantityInOrder > 0 && (

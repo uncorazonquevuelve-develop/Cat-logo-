@@ -459,7 +459,10 @@ function renderOrders() {
                   .map(
                     (item) => `
                   <li>
-                    <span>${item.quantity} × ${escapeHtml(item.name)} <span class="muted">(${escapeHtml(item.code)})</span></span>
+                    <span>
+                      ${item.quantity} × ${escapeHtml(item.name)} <span class="muted">(${escapeHtml(item.code)})</span>
+                      ${item.pouchChoice?.name ? `<div class="muted small">↳ Incluye monedero: <strong>${escapeHtml(item.pouchChoice.name)}</strong></div>` : ''}
+                    </span>
                     <strong>${formatMXN(item.lineSubtotal)}</strong>
                   </li>
                 `
@@ -726,7 +729,10 @@ function renderCalendarDayDetail(eventsByDate) {
           ${ev.type === 'delivery' && o.deliveryTime ? `<div class="small" style="margin-top:4px;"><strong>Horario:</strong> ${escapeHtml(o.deliveryTime)}</div>` : ''}
           <ul class="order-card__items" style="margin: 8px 0;">
             ${(o.items || [])
-              .map((it) => `<li><span>${it.quantity} × ${escapeHtml(it.name)}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`)
+              .map(
+                (it) =>
+                  `<li><span>${it.quantity} × ${escapeHtml(it.name)}${it.pouchChoice?.name ? ` <span class="muted">(Monedero: ${escapeHtml(it.pouchChoice.name)})</span>` : ''}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`
+              )
               .join('')}
           </ul>
           ${o.customer?.customization ? `<div class="small" style="margin-top:4px;"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
@@ -948,6 +954,7 @@ function renderProducts() {
                   ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
                 </span>
                 ${photosCount > 1 ? `<span class="pill">${photosCount} fotos</span>` : ''}
+                ${p.includesPouch ? '<span class="pill pill--shipped">Incluye monedero</span>' : ''}
                 ${p.customizable ? `<span class="pill pill--partial">Personalizable${customImgsCount > 0 ? ` · ${customImgsCount}` : ''}</span>` : ''}
               </div>
             </div>
@@ -1005,6 +1012,11 @@ function renderProductGalleryEditor() {
     `
     )
     .join('');
+}
+
+function renderPouchNoteBox() {
+  const checked = document.getElementById('prod-includes-pouch').checked;
+  document.getElementById('prod-pouch-note-box').classList.toggle('hidden', !checked);
 }
 
 function renderCustomGalleryEditor() {
@@ -1070,6 +1082,8 @@ function openProductModal(product = null) {
     product?.customizationOptions || '';
   document.getElementById('prod-available').checked =
     product ? Boolean(product.available) : true;
+  document.getElementById('prod-includes-pouch').checked = Boolean(product?.includesPouch);
+  document.getElementById('prod-pouch-note').value = product?.pouchNote || '';
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
 
   if (product) {
@@ -1092,6 +1106,7 @@ function openProductModal(product = null) {
   }
 
   renderProductGalleryEditor();
+  renderPouchNoteBox();
   renderCustomGalleryEditor();
 
   const deleteBtn = document.getElementById('delete-product-btn');
@@ -1454,6 +1469,7 @@ function bindEvents() {
   // Modal de producto: galería múltiple y fotos de personalización
   document.getElementById('close-product-modal').addEventListener('click', closeProductModal);
   document.getElementById('cancel-product-btn').addEventListener('click', closeProductModal);
+  document.getElementById('prod-includes-pouch').addEventListener('change', renderPouchNoteBox);
   document.getElementById('prod-customizable').addEventListener('change', renderCustomGalleryEditor);
 
   document.getElementById('prod-file-input').addEventListener('change', async (e) => {
@@ -1541,6 +1557,8 @@ function bindEvents() {
       availabilityLabel: document.getElementById('prod-availability-label').value.trim(),
       customizationOptions: document.getElementById('prod-custom-options').value.trim(),
       available: stock > 0 && document.getElementById('prod-available').checked,
+      includesPouch: document.getElementById('prod-includes-pouch').checked,
+      pouchNote: document.getElementById('prod-pouch-note').value.trim(),
       customizable: isCustomizable,
       isExample: false,
       image: images[0],

@@ -31,10 +31,12 @@ export function buildOrderShareMessage(orderNote) {
     `Pedido #${orderNote.folio}`,
     `Fecha: ${orderNote.formattedDate}`,
     '',
-    ...orderNote.items.map(
-      (item) =>
-        `• ${item.quantity} × ${item.name} — ${formatCurrency(item.lineSubtotal)}`
-    ),
+    ...orderNote.items.map((item) => {
+      const pouchSuffix = item.pouchChoice?.name
+        ? ` (Monedero incluido: ${item.pouchChoice.name})`
+        : '';
+      return `• ${item.quantity} × ${item.name}${pouchSuffix} — ${formatCurrency(item.lineSubtotal)}`;
+    }),
     '',
     `Subtotal: ${formatCurrency(orderNote.subtotal)}`,
     'Envío: por confirmar',

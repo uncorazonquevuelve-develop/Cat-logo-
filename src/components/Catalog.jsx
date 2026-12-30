@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BRAND_CONFIG } from '../config/brand';
+import { isPouchProduct } from '../config/pouchHelper';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/categories';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/products';
 import { BrandWave } from './BrandWave';
@@ -9,6 +10,7 @@ import { ProductCard } from './ProductCard';
 export function Catalog({
   products = DEFAULT_PRODUCTS,
   categories = DEFAULT_CATEGORIES,
+  pouchProducts = [],
   itemCount,
   getItemQuantity,
   onAddItem,
@@ -82,6 +84,8 @@ export function Catalog({
                 product={product}
                 index={index}
                 quantityInOrder={getItemQuantity(product.id)}
+                hasPouchOptions={pouchProducts.length > 0}
+                isSelfPouch={isPouchProduct(product, safeCategories)}
                 onAdd={onAddItem}
                 onUpdateQuantity={onUpdateQuantity}
                 onInspect={onInspectProduct}

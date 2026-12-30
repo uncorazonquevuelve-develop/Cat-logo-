@@ -18,11 +18,15 @@ const EMPTY_CUSTOMER = {
   notes: '',
 };
 
+function getItemKey(item) {
+  return item.lineKey || item.id;
+}
+
 /**
  * Hook de estado para la nota de pedido de UCQV.
- * Soporta selección de productos, borrador persistente, generación de notas
- * con folio y edición completa de notas ya generadas (datos y productos)
- * manteniendo el mismo folio.
+ * Soporta selección de productos (incluyendo variantes de color de bolsita
+ * tipo monedero incluida), borrador persistente, generación de notas con folio
+ * y edición completa manteniendo el mismo folio.
  */
 export function useOrder() {
   const [items, setItems] = useState(() => loadDraftItems());
@@ -40,20 +44,39 @@ export function useOrder() {
   const totals = useMemo(() => calculateOrderTotals(items), [items]);
 
   const getItemQuantity = useCallback(
-    (productId) => {
-      const found = items.find((item) => item.id === productId);
-      return found ? found.quantity : 0;
-    },
+    (productId) =>
+      items
+        .filter((item) => item.id === productId)
+        .reduce((sum, item) => sum + item.quantity, 0),
     [items]
   );
 
-  const addItem = useCallback((product, quantityToAdd = 1) => {
+  const addItem = useCallback((product, quantityToAdd = 1, options = {}) => {
     if (!product || !product.available) return;
+    const pouchChoice =
+      options.pouchChoice && options.pouchChoice.name
+        ? {
+            id: options.pouchChoice.id || '',
+            name: options.pouchChoice.name,
+            image: options.pouchChoice.image || '',
+            included: Boolean(options.pouchChoice.included),
+          }
+        : null;
+
+    const lineKey = pouchChoice
+      ? `${product.id}__pouch__${pouchChoice.id || pouchChoice.name}`
+      : product.id;
+
+    const coverImage =
+      Array.isArray(product.images) && product.images.length > 0
+        ? product.images[0]
+        : product.image;
+
     setItems((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
+      const existing = prev.find((item) => getItemKey(item) === lineKey);
       if (existing) {
         return prev.map((item) =>
-          item.id === product.id
+          getItemKey(item) === lineKey
             ? { ...item, quantity: item.quantity + quantityToAdd }
             : item
         );
@@ -62,47 +85,52 @@ export function useOrder() {
         ...prev,
         {
           id: product.id,
+          lineKey,
           code: product.code,
           name: product.name,
           price: product.price,
-          image: product.image,
+          image: coverImage,
           quantity: quantityToAdd,
+          pouchChoice,
         },
       ];
     });
   }, []);
 
-  const updateQuantity = useCallback((productId, nextQuantity) => {
+  const updateQuantity = useCallback((lineKeyOrId, nextQuantity) => {
     if (nextQuantity <= 0) {
-      setItems((prev) => prev.filter((item) => item.id !== productId));
+      setItems((prev) =>
+        prev.filter((item) => getItemKey(item) !== lineKeyOrId)
+      );
       return;
     }
     setItems((prev) =>
       prev.map((item) =>
-        item.id === productId ? { ...item, quantity: nextQuantity } : item
+        getItemKey(item) === lineKeyOrId
+          ? { ...item, quantity: nextQuantity }
+          : item
       )
     );
   }, []);
 
-  const removeItem = useCallback((productId) => {
-    setItems((prev) => prev.filter((item) => item.id !== productId));
+  const removeItem = useCallback((lineKeyOrId) => {
+    setItems((prev) =>
+      prev.filter((item) => getItemKey(item) !== lineKeyOrId)
+    );
   }, []);
 
-  /**
-   * Carga una nota generada nuevamente en modo edición (productos + datos)
-   * conservando su mismo folio para que la clienta pueda corregir datos o
-   * agregar/quitar productos sin perder su folio.
-   */
   const beginEditingNote = useCallback((note) => {
     if (!note) return;
     setItems(
       note.items.map((item) => ({
         id: item.id,
+        lineKey: item.lineKey || item.id,
         code: item.code,
         name: item.name,
         price: item.price,
         image: item.image,
         quantity: item.quantity,
+        pouchChoice: item.pouchChoice || null,
       }))
     );
     setCustomerDraft({

@@ -214,8 +214,10 @@ export function OrderDrawer({
               )}
 
               <div className="order-items">
-                {items.map((item) => (
-                  <article key={item.id} className="order-item">
+                {items.map((item) => {
+                  const itemKey = item.lineKey || item.id;
+                  return (
+                  <article key={itemKey} className="order-item">
                     <img
                       src={resolvePublicUrl(item.image)}
                       alt={item.name}
@@ -234,13 +236,19 @@ export function OrderDrawer({
                         {item.code}
                       </p>
 
+                      {item.pouchChoice?.name && (
+                        <p className="order-item__pouch">
+                          Monedero incluido: <strong>{item.pouchChoice.name}</strong>
+                        </p>
+                      )}
+
                       <div className="order-item__controls">
                         <div className="qty-control qty-control--compact">
                           <button
                             type="button"
                             className="qty-control__btn"
                             onClick={() =>
-                              onUpdateQuantity(item.id, item.quantity - 1)
+                              onUpdateQuantity(itemKey, item.quantity - 1)
                             }
                             aria-label={`Disminuir cantidad de ${item.name}`}
                           >
@@ -253,7 +261,7 @@ export function OrderDrawer({
                             type="button"
                             className="qty-control__btn"
                             onClick={() =>
-                              onUpdateQuantity(item.id, item.quantity + 1)
+                              onUpdateQuantity(itemKey, item.quantity + 1)
                             }
                             aria-label={`Aumentar cantidad de ${item.name}`}
                           >
@@ -264,14 +272,15 @@ export function OrderDrawer({
                         <button
                           type="button"
                           className="order-item__remove"
-                          onClick={() => onRemoveItem(item.id)}
+                          onClick={() => onRemoveItem(itemKey)}
                         >
                           Quitar
                         </button>
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}

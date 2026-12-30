@@ -140,12 +140,14 @@ export function validateCustomerData(customer) {
 export async function createOrderNote({ items, customer, existingFolio = null }) {
   const normalizedItems = items.map((item) => ({
     id: item.id,
+    lineKey: item.lineKey || item.id,
     code: item.code,
     name: item.name,
     price: item.price,
     quantity: item.quantity,
     lineSubtotal: item.price * item.quantity,
     image: item.image,
+    pouchChoice: item.pouchChoice || null,
   }));
 
   const normalizedCustomer = {

@@ -1,4 +1,5 @@
 import { resolvePublicUrl } from '../config/assets';
+import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
 
 const EDITORIAL_SHAPES = [
@@ -14,6 +15,8 @@ export function ProductCard({
   product,
   index = 0,
   quantityInOrder,
+  hasPouchOptions = false,
+  isSelfPouch = false,
   onAdd,
   onUpdateQuantity,
   onInspect,
@@ -29,7 +32,9 @@ export function ProductCard({
       : product.image
         ? [product.image]
         : [];
-  const coverImage = gallery[0] || product.image;
+  const coverImage = getProductCoverImage(product);
+  const needsPouchSelection =
+    Boolean(product.includesPouch) && !isSelfPouch && hasPouchOptions;
 
   return (
     <article className={`product-card product-card--shape-${shape}`}>
@@ -82,10 +87,27 @@ export function ProductCard({
 
         <p className="product-card__desc">{product.description}</p>
 
+        {product.includesPouch && !isSelfPouch && (
+          <p className="product-card__pouch-note">
+            <span className="product-card__pouch-dot" aria-hidden="true" />
+            <span>Incluye bolsita tipo monedero</span>
+          </p>
+        )}
+
         <div className="product-card__footer">
           {!isAvailable ? (
             <button type="button" className="btn btn--soft btn--full" disabled>
               Temporalmente agotado
+            </button>
+          ) : needsPouchSelection ? (
+            <button
+              type="button"
+              className="btn btn--outline btn--full"
+              onClick={() => onInspect(product)}
+            >
+              {quantityInOrder > 0
+                ? `En tu pedido (${quantityInOrder}) · Elegir tono`
+                : 'Elegir monedero y agregar'}
             </button>
           ) : quantityInOrder > 0 ? (
             <div className="product-card__in-note">

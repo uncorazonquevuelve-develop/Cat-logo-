@@ -14,5 +14,6 @@ export const CATEGORIES = [
   { id: 'denarios', label: 'Denarios' },
   { id: 'pulseras', label: 'Pulseras' },
   { id: 'llaveros', label: 'Llaveros' },
+  { id: 'bolsitas-monedero', label: 'Bolsitas monedero' },
   { id: 'detalles-especiales', label: 'Detalles especiales' },
 ];

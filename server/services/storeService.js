@@ -209,14 +209,25 @@ export function createOrUpdateOrder({
   const normalizedItems = (Array.isArray(items) ? items : []).map((item) => {
     const qty = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
     const price = Math.max(0, Number(item.price) || 0);
+    const pouchChoice =
+      item.pouchChoice && item.pouchChoice.name
+        ? {
+            id: String(item.pouchChoice.id || ''),
+            name: String(item.pouchChoice.name).trim(),
+            image: String(item.pouchChoice.image || ''),
+            included: Boolean(item.pouchChoice.included),
+          }
+        : null;
     return {
       id: String(item.id || `custom-${Date.now().toString(36)}`),
+      lineKey: String(item.lineKey || item.id || `custom-${Date.now().toString(36)}`),
       code: String(item.code || 'PERSONALIZADO').trim(),
       name: String(item.name || 'Producto').trim(),
       price,
       quantity: qty,
       lineSubtotal: price * qty,
       image: String(item.image || ''),
+      pouchChoice,
     };
   });
 
@@ -518,6 +529,8 @@ export function upsertProduct(productInput, existingId = null) {
     availabilityLabel:
       String(productInput.availabilityLabel || '').trim() ||
       (available ? 'Disponible' : 'Agotado'),
+    includesPouch: Boolean(productInput.includesPouch),
+    pouchNote: String(productInput.pouchNote || '').trim(),
     customizable: Boolean(productInput.customizable),
     customizationOptions: String(productInput.customizationOptions || '').trim(),
     customizationImages: Boolean(productInput.customizable)
