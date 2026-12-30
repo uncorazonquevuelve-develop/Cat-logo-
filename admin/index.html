@@ -64,7 +64,7 @@
             Productos y Stock
           </button>
           <button type="button" class="nav-btn" data-tab="site">
-            Categorías, Inicio y Nosotros
+            Categorías, Inicio, Nosotros y Eventos
           </button>
           <button type="button" class="nav-btn" data-tab="telegram">
             Bot de Telegram
@@ -103,6 +103,7 @@
           </div>
         </header>
 
+        <div id="cloud-health-banner" class="cloud-banner hidden" role="status"></div>
         <div id="toast" class="toast hidden" role="status"></div>
 
         <!-- TAB 1: DASHBOARD -->
@@ -359,6 +360,66 @@
             <div class="card__actions">
               <button type="button" id="save-about-btn" class="btn btn--primary">
                 Guardar apartado Nosotros
+              </button>
+            </div>
+          </div>
+
+          <!-- Sección Eventos -->
+          <div class="card" style="margin-top: 24px">
+            <div class="card__head">
+              <h2>Apartado “Eventos”</h2>
+              <span class="muted">Recuerdos y pedidos para celebraciones especiales</span>
+            </div>
+
+            <div class="photo-upload-row">
+              <img id="events-preview" src="" alt="Vista previa Eventos" class="photo-preview" />
+              <div class="photo-upload-controls">
+                <label class="btn btn--outline">
+                  Cambiar foto de Eventos
+                  <input id="events-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <p class="muted small">Fotografía destacada en la sección Eventos de la página principal.</p>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Etiqueta superior</span>
+                <input id="events-eyebrow-input" type="text" class="input" />
+              </label>
+              <label class="field">
+                <span>Título principal</span>
+                <input id="events-title-input" type="text" class="input" />
+              </label>
+            </div>
+
+            <div class="form-stack" style="margin-top: 12px">
+              <label class="field">
+                <span>Frase introductoria destacada</span>
+                <textarea id="events-lead-input" class="input textarea" rows="2"></textarea>
+              </label>
+              <label class="field">
+                <span>Descripción de lo que ofrecen para eventos</span>
+                <textarea id="events-desc-input" class="input textarea" rows="3"></textarea>
+              </label>
+              <label class="field">
+                <span>Tipos de eventos (separados por coma)</span>
+                <input
+                  id="events-occasions-input"
+                  type="text"
+                  class="input"
+                  placeholder="Bautizos, Primeras Comuniones, Confirmaciones, Bodas..."
+                />
+              </label>
+              <label class="field">
+                <span>Nota adicional (ej. anticipación recomendada)</span>
+                <input id="events-note-input" type="text" class="input" />
+              </label>
+            </div>
+
+            <div class="card__actions">
+              <button type="button" id="save-events-btn" class="btn btn--primary">
+                Guardar apartado Eventos
               </button>
             </div>
           </div>

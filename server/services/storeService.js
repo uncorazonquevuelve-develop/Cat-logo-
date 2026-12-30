@@ -6,13 +6,15 @@ import { CATEGORIES as DEFAULT_CATEGORIES } from '../../src/data/categories.js';
 import { BRAND_CONFIG } from '../../src/config/brand.js';
 import { ORDER_STATUSES, ORDER_STATUS_KEYS } from '../../src/data/orderStatuses.js';
 import {
+  getCloudHealth,
   isSupabaseConfigured,
   loadStoreFromSupabase,
   saveStoreToSupabase,
 } from './persistenceService.js';
 
 let cachedCloudStore = null;
-let pendingCloudWrite = Promise.resolve();
+let pendingCloudWrite = Promise.resolve({ ok: true });
+let lastCloudWriteResult = { ok: true };
 
 const DATA_DIR = path.join(ROOT_DIR, 'server', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
@@ -56,6 +58,10 @@ function buildInitialStore() {
       paragraphs: [...BRAND_CONFIG.about.paragraphs],
       pillars: BRAND_CONFIG.about.pillars.map((item) => ({ ...item })),
     },
+    events: {
+      ...BRAND_CONFIG.events,
+      occasions: [...BRAND_CONFIG.events.occasions],
+    },
     orders: [],
   };
 }
@@ -63,27 +69,56 @@ function buildInitialStore() {
 export async function initStore() {
   ensureDirs();
   if (isSupabaseConfigured()) {
-    const remote = await loadStoreFromSupabase();
-    if (remote && typeof remote === 'object') {
+    const result = await loadStoreFromSupabase();
+    if (result.ok && result.found && result.payload) {
       cachedCloudStore = {
         ...buildInitialStore(),
-        ...remote,
+        ...result.payload,
       };
-      // Mantener copia local sincronizada como respaldo
       fs.writeFileSync(STORE_PATH, JSON.stringify(cachedCloudStore, null, 2), 'utf8');
       syncPublicCatalogSnapshot(cachedCloudStore);
       return cachedCloudStore;
     }
-    const localOrInitial = readStore();
-    cachedCloudStore = localOrInitial;
-    await saveStoreToSupabase(localOrInitial);
-    return localOrInitial;
+
+    // SOLO inicializar Supabase si la tabla respondió HTTP 200 vacía (primera vez).
+    // Si hubo error de red/permisos, JAMÁS sobrescribir Supabase con datos por defecto.
+    if (result.ok && !result.found) {
+      const localOrInitial = readStore();
+      cachedCloudStore = localOrInitial;
+      await saveStoreToSupabase(localOrInitial);
+      return localOrInitial;
+    }
+
+    // Hubo error al conectar con Supabase: trabajar en caché temporal sin borrar nube
+    const fallback = readStore();
+    cachedCloudStore = fallback;
+    return fallback;
   }
   return readStore();
 }
 
+export async function ensureCloudLoaded() {
+  if (!isSupabaseConfigured()) return;
+  const health = getCloudHealth();
+  if (!health.connected && !health.lastLoadedAt) {
+    const result = await loadStoreFromSupabase();
+    if (result.ok && result.found && result.payload) {
+      cachedCloudStore = {
+        ...buildInitialStore(),
+        ...result.payload,
+      };
+    }
+  }
+}
+
 export async function flushCloudPersistence() {
-  await pendingCloudWrite;
+  lastCloudWriteResult = await pendingCloudWrite;
+  if (isSupabaseConfigured() && lastCloudWriteResult && !lastCloudWriteResult.ok) {
+    throw new Error(
+      `Tus cambios no se pudieron guardar en Supabase (${lastCloudWriteResult.error || 'revisa SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Render'}).`
+    );
+  }
+  return lastCloudWriteResult;
 }
 
 export function readStore() {
@@ -119,14 +154,14 @@ export function writeStore(store) {
     cachedCloudStore = JSON.parse(JSON.stringify(store));
     const snapshotToPush = cachedCloudStore;
     pendingCloudWrite = pendingCloudWrite
-      .then(() => saveStoreToSupabase(snapshotToPush))
-      .catch(() => false);
+      .catch(() => ({ ok: false }))
+      .then(() => saveStoreToSupabase(snapshotToPush));
   }
 }
 
 /**
  * Genera el snapshot público (`public/catalog-data.json`) SOLO con productos,
- * categorías, portada y Nosotros — NUNCA incluye pedidos, clientes ni secretos.
+ * categorías, portada, Nosotros y Eventos — NUNCA incluye pedidos ni secretos.
  */
 export function syncPublicCatalogSnapshot(store) {
   const publicPayload = {
@@ -135,6 +170,7 @@ export function syncPublicCatalogSnapshot(store) {
     products: store.products,
     hero: store.hero,
     about: store.about,
+    events: store.events,
   };
   fs.writeFileSync(
     PUBLIC_SNAPSHOT_PATH,
@@ -150,6 +186,7 @@ export function getPublicCatalog() {
     products: store.products,
     hero: store.hero,
     about: store.about,
+    events: store.events,
   };
 }
 
@@ -580,7 +617,7 @@ export function saveCategories(categoriesList) {
   return store.categories;
 }
 
-export function updateSiteContent({ hero, about }) {
+export function updateSiteContent({ hero, about, events }) {
   const store = readStore();
   if (hero && typeof hero === 'object') {
     store.hero = {
@@ -605,8 +642,17 @@ export function updateSiteContent({ hero, about }) {
         : store.about.pillars,
     };
   }
+  if (events && typeof events === 'object') {
+    store.events = {
+      ...store.events,
+      ...events,
+      occasions: Array.isArray(events.occasions)
+        ? events.occasions.map((item) => String(item).trim()).filter(Boolean)
+        : store.events.occasions,
+    };
+  }
   writeStore(store);
-  return { hero: store.hero, about: store.about };
+  return { hero: store.hero, about: store.about, events: store.events };
 }
 
 export function getDashboardStats() {

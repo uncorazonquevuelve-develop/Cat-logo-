@@ -666,6 +666,28 @@ body {
   line-height: 1.55;
 }
 
+/* Cloud Sync Status Banner */
+.cloud-banner {
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  font-size: 0.84rem;
+  border: 1px solid var(--border);
+}
+
+.cloud-banner--error {
+  background: #f5dfdc;
+  border-color: rgba(128, 82, 77, 0.55);
+  border-left: 4px solid var(--rose-deep);
+  color: var(--rose-deep);
+}
+
+.cloud-banner--ok {
+  background: #e1ecdc;
+  border-color: rgba(107, 133, 98, 0.45);
+  border-left: 4px solid var(--sage-deep);
+  color: var(--sage-deep);
+}
+
 /* Toast */
 .toast {
   position: fixed;

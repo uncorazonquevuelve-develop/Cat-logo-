@@ -32,11 +32,12 @@ const state = {
     { key: 'whatsapp', label: 'WhatsApp' },
     { key: 'presencial', label: 'En persona / Evento' },
   ],
-  catalog: { products: [], categories: [], hero: {}, about: {} },
+  catalog: { products: [], categories: [], hero: {}, about: {}, events: {} },
   telegram: {},
   draftCategories: [],
   heroImage: '',
   aboutImage: '',
+  eventsImage: '',
   draftProductImages: [],
   draftCustomImages: [],
   manualOrderItems: [],
@@ -50,7 +51,7 @@ const TAB_TITLES = {
   orders: 'Pedidos recibidos y manuales',
   calendar: 'Calendario de producción y entregas',
   products: 'Productos y Stock',
-  site: 'Categorías, Inicio y Nosotros',
+  site: 'Categorías, Inicio, Nosotros y Eventos',
   telegram: 'Bot de Telegram',
 };
 
@@ -185,6 +186,7 @@ async function loadAllData() {
   state.draftCategories = (catalog.categories || []).filter((c) => c.id !== 'todos');
   state.heroImage = catalog.hero?.image || '/assets/products/hero-collection.jpg';
   state.aboutImage = catalog.about?.image || '/assets/products/detalle-cajita.jpg';
+  state.eventsImage = catalog.events?.image || '/assets/products/rosario-olivo.jpg';
 
   updateSidebarBadges();
   renderDashboard();
@@ -1148,6 +1150,15 @@ function renderSiteEditor() {
   document.getElementById('about-lead-input').value = about.lead || '';
   document.getElementById('about-story-input').value = (about.paragraphs || []).join('\n\n');
   document.getElementById('about-quote-input').value = about.quote || '';
+
+  const events = state.catalog.events || {};
+  document.getElementById('events-preview').src = state.eventsImage;
+  document.getElementById('events-eyebrow-input').value = events.eyebrow || '';
+  document.getElementById('events-title-input').value = events.title || '';
+  document.getElementById('events-lead-input').value = events.lead || '';
+  document.getElementById('events-desc-input').value = events.description || '';
+  document.getElementById('events-occasions-input').value = (events.occasions || []).join(', ');
+  document.getElementById('events-note-input').value = events.note || '';
 }
 
 // ============================================================================
@@ -1451,18 +1462,22 @@ function bindEvents() {
     if (e.target.classList.contains('js-quick-save')) {
       const price = Number(card.querySelector('.js-quick-price').value) || 0;
       const stock = Math.max(0, Number.parseInt(card.querySelector('.js-quick-stock').value, 10) || 0);
-      await api(`/api/admin/products/${encodeURIComponent(product.id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          ...product,
-          price,
-          stock,
-          available: stock > 0,
-          availabilityLabel: stock > 0 ? 'Disponible' : 'Agotado',
-        }),
-      });
-      await loadAllData();
-      showToast(`Precio y stock de "${product.name}" actualizados`);
+      try {
+        await api(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...product,
+            price,
+            stock,
+            available: stock > 0,
+            availabilityLabel: stock > 0 ? 'Disponible' : 'Agotado',
+          }),
+        });
+        await loadAllData();
+        showToast(`Precio y stock de "${product.name}" guardados en la nube ✓`);
+      } catch (err) {
+        showToast(err.message);
+      }
     }
   });
 
@@ -1566,21 +1581,25 @@ function bindEvents() {
       customizationImages: isCustomizable ? state.draftCustomImages : [],
     };
 
-    if (id) {
-      await api(`/api/admin/products/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      });
-      showToast('Producto actualizado en el catálogo');
-    } else {
-      await api('/api/admin/products', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      showToast('Nuevo producto agregado al catálogo');
+    try {
+      if (id) {
+        await api(`/api/admin/products/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('Producto guardado correctamente ✓');
+      } else {
+        await api('/api/admin/products', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('Nuevo producto guardado correctamente ✓');
+      }
+      closeProductModal();
+      await loadAllData();
+    } catch (err) {
+      showToast(err.message);
     }
-    closeProductModal();
-    await loadAllData();
   });
 
   document.getElementById('delete-product-btn').addEventListener('click', async () => {
@@ -1619,12 +1638,16 @@ function bindEvents() {
   });
 
   document.getElementById('save-categories-btn').addEventListener('click', async () => {
-    await api('/api/admin/categories', {
-      method: 'PUT',
-      body: JSON.stringify({ categories: state.draftCategories }),
-    });
-    await loadAllData();
-    showToast('Categorías guardadas');
+    try {
+      await api('/api/admin/categories', {
+        method: 'PUT',
+        body: JSON.stringify({ categories: state.draftCategories }),
+      });
+      await loadAllData();
+      showToast('Categorías guardadas correctamente ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   document.getElementById('hero-file-input').addEventListener('change', async (e) => {
@@ -1651,20 +1674,36 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('events-file-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.eventsImage = await uploadImageFile(file);
+      document.getElementById('events-preview').src = state.eventsImage;
+      showToast('Foto de Eventos subida (recuerda presionar Guardar apartado Eventos)');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
   document.getElementById('save-hero-btn').addEventListener('click', async () => {
-    await api('/api/admin/site', {
-      method: 'PUT',
-      body: JSON.stringify({
-        hero: {
-          image: state.heroImage,
-          subtitle: document.getElementById('hero-subtitle-input').value.trim(),
-          lead: document.getElementById('hero-lead-input').value.trim(),
-          quietPhrase: document.getElementById('hero-phrase-input').value.trim(),
-        },
-      }),
-    });
-    await loadAllData();
-    showToast('Portada actualizada en el catálogo');
+    try {
+      await api('/api/admin/site', {
+        method: 'PUT',
+        body: JSON.stringify({
+          hero: {
+            image: state.heroImage,
+            subtitle: document.getElementById('hero-subtitle-input').value.trim(),
+            lead: document.getElementById('hero-lead-input').value.trim(),
+            quietPhrase: document.getElementById('hero-phrase-input').value.trim(),
+          },
+        }),
+      });
+      await loadAllData();
+      showToast('Portada guardada correctamente ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   document.getElementById('save-about-btn').addEventListener('click', async () => {
@@ -1674,21 +1713,54 @@ function bindEvents() {
       .map((p) => p.trim())
       .filter(Boolean);
 
-    await api('/api/admin/site', {
-      method: 'PUT',
-      body: JSON.stringify({
-        about: {
-          image: state.aboutImage,
-          eyebrow: document.getElementById('about-eyebrow-input').value.trim(),
-          title: document.getElementById('about-title-input').value.trim(),
-          lead: document.getElementById('about-lead-input').value.trim(),
-          paragraphs,
-          quote: document.getElementById('about-quote-input').value.trim(),
-        },
-      }),
-    });
-    await loadAllData();
-    showToast('Apartado Nosotros actualizado');
+    try {
+      await api('/api/admin/site', {
+        method: 'PUT',
+        body: JSON.stringify({
+          about: {
+            image: state.aboutImage,
+            eyebrow: document.getElementById('about-eyebrow-input').value.trim(),
+            title: document.getElementById('about-title-input').value.trim(),
+            lead: document.getElementById('about-lead-input').value.trim(),
+            paragraphs,
+            quote: document.getElementById('about-quote-input').value.trim(),
+          },
+        }),
+      });
+      await loadAllData();
+      showToast('Apartado Nosotros guardado correctamente ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('save-events-btn').addEventListener('click', async () => {
+    const occasions = document
+      .getElementById('events-occasions-input')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    try {
+      await api('/api/admin/site', {
+        method: 'PUT',
+        body: JSON.stringify({
+          events: {
+            image: state.eventsImage,
+            eyebrow: document.getElementById('events-eyebrow-input').value.trim(),
+            title: document.getElementById('events-title-input').value.trim(),
+            lead: document.getElementById('events-lead-input').value.trim(),
+            description: document.getElementById('events-desc-input').value.trim(),
+            occasions,
+            note: document.getElementById('events-note-input').value.trim(),
+          },
+        }),
+      });
+      await loadAllData();
+      showToast('Apartado Eventos guardado correctamente ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   // Telegram
@@ -1750,6 +1822,18 @@ async function init() {
       storageNote.textContent = auth.cloudStorage
         ? 'Conectado a Supabase 24/7 · Tus cambios se guardan en la nube al instante.'
         : 'Modo local · Los cambios se guardan en esta computadora.';
+    }
+
+    const cloudBanner = document.getElementById('cloud-health-banner');
+    if (cloudBanner && auth.cloudStorage && auth.cloudHealth) {
+      if (auth.cloudHealth.lastError) {
+        cloudBanner.className = 'cloud-banner cloud-banner--error';
+        cloudBanner.textContent = `⚠️ Atención: ${auth.cloudHealth.lastError}. Revisa SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Render para que tus cambios no se pierdan al reiniciarse el servidor.`;
+      } else if (auth.cloudHealth.connected) {
+        cloudBanner.className = 'cloud-banner cloud-banner--ok';
+        cloudBanner.textContent =
+          '✓ Conectado a Supabase: tus cambios de productos, stock, textos y pedidos se guardan de forma permanente.';
+      }
     }
 
     if (auth.requiresPassword && !auth.authorized) {

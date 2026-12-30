@@ -58,6 +58,24 @@ export const BRAND_CONFIG = {
       },
     ],
   },
+  events: {
+    eyebrow: 'Recuerdos con sentido',
+    title: 'Eventos',
+    lead: 'Acompañamos tus celebraciones más especiales con recuerdos y detalles preparados con calma e intención.',
+    description:
+      'Elaboramos pedidos para recuerdos de eventos con opción de personalización, tarjeta conmemorativa y bolsita tipo monedero. Cuéntanos tu fecha y cuántas piezas necesitas para acompañarte paso a paso.',
+    occasions: [
+      'Bautizos',
+      'Primeras Comuniones',
+      'Confirmaciones',
+      'Bodas',
+      'Quinceañeras',
+      'Misas y aniversarios',
+    ],
+    note: 'Recomendamos apartar tu evento con anticipación para cuidar cada detalle y personalización.',
+    image: '/assets/products/rosario-olivo.jpg',
+    imageAlt: 'Recuerdos religiosos artesanales para eventos especiales de Un corazón que vuelve',
+  },
   howItWorks: [
     {
       step: '01',

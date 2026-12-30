@@ -10,6 +10,7 @@ import {
   createOrUpdateOrder,
   deleteOrderAdmin,
   deleteProduct,
+  ensureCloudLoaded,
   flushCloudPersistence,
   getDashboardStats,
   getPublicCatalog,
@@ -22,6 +23,7 @@ import {
   upsertProduct,
 } from './services/storeService.js';
 import {
+  getCloudHealth,
   isSupabaseConfigured,
   uploadImageToSupabase,
 } from './services/persistenceService.js';
@@ -168,14 +170,20 @@ export function createAdminServer() {
     try {
       // ================== ENDPOINTS PÚBLICOS PARA EL CATÁLOGO ==================
       if (method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, service: 'ucqv-backend' });
+        return sendJson(res, 200, {
+          ok: true,
+          service: 'ucqv-backend',
+          cloud: getCloudHealth(),
+        });
       }
 
       if (method === 'GET' && pathname === '/api/catalog') {
+        await ensureCloudLoaded();
         return sendJson(res, 200, getPublicCatalog());
       }
 
       if (method === 'GET' && pathname.startsWith('/api/orders/track/')) {
+        await ensureCloudLoaded();
         const rawFolio = decodeURIComponent(
           pathname.replace('/api/orders/track/', '')
         );
@@ -228,11 +236,13 @@ export function createAdminServer() {
         }
 
         if (method === 'GET' && pathname === '/api/admin/auth-status') {
+          await ensureCloudLoaded();
           return sendJson(res, 200, {
             requiresPassword: Boolean(SERVER_CONFIG.adminPassword),
             authorized: isAuthorizedAdmin(req),
             publicCatalogUrl: SERVER_CONFIG.publicCatalogUrl,
             cloudStorage: isSupabaseConfigured(),
+            cloudHealth: getCloudHealth(),
           });
         }
 
@@ -282,6 +292,7 @@ export function createAdminServer() {
             deliveryMethod: body.deliveryMethod || 'por_confirmar',
             ownerNotes: body.ownerNotes || '',
           });
+          await flushCloudPersistence();
           let telegramResult = { sent: false, reason: 'skipped_manual' };
           if (body.notifyTelegram) {
             telegramResult = await sendOrderAlert(order, { isUpdate: false });
@@ -294,6 +305,7 @@ export function createAdminServer() {
           const body = await readJsonBody(req);
           const updated = updateOrderAdmin(folio, body);
           if (!updated) return sendJson(res, 404, { error: 'Pedido no encontrado.' });
+          await flushCloudPersistence();
           return sendJson(res, 200, { order: updated });
         }
 
@@ -301,10 +313,12 @@ export function createAdminServer() {
           const folio = decodeURIComponent(pathname.replace('/api/admin/orders/', ''));
           const ok = deleteOrderAdmin(folio);
           if (!ok) return sendJson(res, 404, { error: 'Pedido no encontrado.' });
+          await flushCloudPersistence();
           return sendJson(res, 200, { deleted: true });
         }
 
         if (method === 'GET' && pathname === '/api/admin/catalog') {
+          await ensureCloudLoaded();
           return sendJson(res, 200, getPublicCatalog());
         }
 
@@ -312,6 +326,7 @@ export function createAdminServer() {
           const body = await readJsonBody(req);
           if (!body.name) return sendJson(res, 400, { error: 'El nombre del producto es obligatorio.' });
           const created = upsertProduct(body, null);
+          await flushCloudPersistence();
           return sendJson(res, 201, { product: created });
         }
 
@@ -319,6 +334,7 @@ export function createAdminServer() {
           const id = decodeURIComponent(pathname.replace('/api/admin/products/', ''));
           const body = await readJsonBody(req);
           const updated = upsertProduct(body, id);
+          await flushCloudPersistence();
           return sendJson(res, 200, { product: updated });
         }
 
@@ -326,18 +342,21 @@ export function createAdminServer() {
           const id = decodeURIComponent(pathname.replace('/api/admin/products/', ''));
           const ok = deleteProduct(id);
           if (!ok) return sendJson(res, 404, { error: 'Producto no encontrado.' });
+          await flushCloudPersistence();
           return sendJson(res, 200, { deleted: true });
         }
 
         if (method === 'PUT' && pathname === '/api/admin/categories') {
           const body = await readJsonBody(req);
           const categories = saveCategories(body.categories);
+          await flushCloudPersistence();
           return sendJson(res, 200, { categories });
         }
 
         if (method === 'PUT' && pathname === '/api/admin/site') {
           const body = await readJsonBody(req);
           const updated = updateSiteContent(body);
+          await flushCloudPersistence();
           return sendJson(res, 200, updated);
         }
 

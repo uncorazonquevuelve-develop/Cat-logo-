@@ -2,15 +2,9 @@ import { useEffect, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 
-const SECTION_IDS = ['inicio', 'nosotros', 'como-pedir', 'catalogo'];
+const SECTION_IDS = ['inicio', 'nosotros', 'eventos', 'como-pedir', 'catalogo'];
 
-export function Header({
-  itemCount,
-  isOrderOpen,
-  isTrackerOpen,
-  onOpenOrder,
-  onOpenTracker,
-}) {
+export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('inicio');
 
@@ -23,13 +17,11 @@ export function Header({
       const viewportHeight = window.innerHeight;
       const docHeight = document.documentElement.scrollHeight;
 
-      // Si estamos al final de la página, resaltar catálogo
       if (scrollPosition + viewportHeight >= docHeight - 60) {
         setActiveSection('catalogo');
         return;
       }
 
-      // Umbral justo debajo del header sticky para detectar la sección actual
       const triggerLine = 150;
       let current = 'inicio';
 
@@ -61,11 +53,7 @@ export function Header({
     };
   }, []);
 
-  const currentNavKey = isOrderOpen
-    ? 'mi-pedido'
-    : isTrackerOpen
-      ? 'seguimiento'
-      : activeSection;
+  const currentNavKey = isOrderOpen ? 'mi-pedido' : activeSection;
 
   const handleNavClick = (sectionId) => {
     setMenuOpen(false);
@@ -79,11 +67,6 @@ export function Header({
   const handleOpenOrder = () => {
     setMenuOpen(false);
     onOpenOrder();
-  };
-
-  const handleOpenTracker = () => {
-    setMenuOpen(false);
-    onOpenTracker();
   };
 
   return (
@@ -134,12 +117,12 @@ export function Header({
             <button
               type="button"
               className={`desktop-nav__link ${
-                currentNavKey === 'como-pedir' ? 'desktop-nav__link--active' : ''
+                currentNavKey === 'eventos' ? 'desktop-nav__link--active' : ''
               }`}
-              aria-current={currentNavKey === 'como-pedir' ? 'page' : undefined}
-              onClick={() => handleNavClick('como-pedir')}
+              aria-current={currentNavKey === 'eventos' ? 'page' : undefined}
+              onClick={() => handleNavClick('eventos')}
             >
-              Cómo pedir
+              Eventos
             </button>
             <button
               type="button"
@@ -150,16 +133,6 @@ export function Header({
               onClick={() => handleNavClick('catalogo')}
             >
               Catálogo
-            </button>
-            <button
-              type="button"
-              className={`desktop-nav__link ${
-                currentNavKey === 'seguimiento' ? 'desktop-nav__link--active' : ''
-              }`}
-              aria-current={currentNavKey === 'seguimiento' ? 'page' : undefined}
-              onClick={handleOpenTracker}
-            >
-              Seguimiento
             </button>
             <button
               type="button"
@@ -236,11 +209,11 @@ export function Header({
             <button
               type="button"
               className={`mobile-nav__item ${
-                currentNavKey === 'como-pedir' ? 'mobile-nav__item--active' : ''
+                currentNavKey === 'eventos' ? 'mobile-nav__item--active' : ''
               }`}
-              onClick={() => handleNavClick('como-pedir')}
+              onClick={() => handleNavClick('eventos')}
             >
-              <span>Cómo pedir</span>
+              <span>Eventos</span>
             </button>
             <button
               type="button"
@@ -250,15 +223,6 @@ export function Header({
               onClick={() => handleNavClick('catalogo')}
             >
               <span>Catálogo</span>
-            </button>
-            <button
-              type="button"
-              className={`mobile-nav__item ${
-                currentNavKey === 'seguimiento' ? 'mobile-nav__item--active' : ''
-              }`}
-              onClick={handleOpenTracker}
-            >
-              <span>Seguir mi pedido</span>
             </button>
             <button
               type="button"

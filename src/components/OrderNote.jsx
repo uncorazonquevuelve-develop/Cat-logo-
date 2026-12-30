@@ -16,6 +16,7 @@ export function OrderNote({
   onEditProducts,
   onEditCustomer,
   onStartNewOrder,
+  onTrackThisOrder,
   onClose,
 }) {
   const [copied, setCopied] = useState(false);
@@ -272,12 +273,21 @@ export function OrderNote({
         <div className="instagram-guide">
           {BRAND_CONFIG.order.instagramHint} ({CONTACT_CONFIG.instagramHandle}).
           <br />
-          Guarda tu folio <strong>#{orderNote.folio}</strong> para consultar el
-          estado de tu pedido en cualquier momento desde <strong>Seguimiento</strong>.
+          Guarda tu folio <strong>#{orderNote.folio}</strong> para revisar su
+          avance cuando quieras en <strong>Mi pedido → Seguir mi pedido</strong>.
         </div>
       </div>
 
       <div className="order-note-footer-links">
+        {onTrackThisOrder && (
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onTrackThisOrder}
+          >
+            Ver seguimiento de #{orderNote.folio}
+          </button>
+        )}
         <button
           type="button"
           className="btn btn--ghost"

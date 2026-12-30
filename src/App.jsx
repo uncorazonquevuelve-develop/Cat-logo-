@@ -9,16 +9,16 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { EditorialShowcase } from './components/EditorialShowcase';
 import { AboutSection } from './components/AboutSection';
+import { EventsSection } from './components/EventsSection';
 import { HowItWorksStrip } from './components/HowItWorksStrip';
 import { Catalog } from './components/Catalog';
 import { ProductModal } from './components/ProductModal';
 import { OrderDrawer } from './components/OrderDrawer';
-import { OrderTrackerModal } from './components/OrderTrackerModal';
 import { MobileOrderBar } from './components/MobileOrderBar';
 import { Footer } from './components/Footer';
 
 export function App() {
-  const { products, categories, hero, about } = useCatalogData();
+  const { products, categories, hero, about, events } = useCatalogData();
   const pouchProducts = useMemo(
     () => getAvailablePouchProducts(products, categories),
     [products, categories]
@@ -41,7 +41,6 @@ export function App() {
   } = useOrder();
 
   const [isOrderOpen, setIsOrderOpen] = useState(false);
-  const [isTrackerOpen, setIsTrackerOpen] = useState(false);
   const [orderInitialStep, setOrderInitialStep] = useState('review');
   const [selectedProduct, setSelectedProduct] = useState(null);
 
@@ -66,9 +65,7 @@ export function App() {
       <Header
         itemCount={totals.totalQuantity}
         isOrderOpen={isOrderOpen}
-        isTrackerOpen={isTrackerOpen}
         onOpenOrder={() => openOrderDrawer('review')}
-        onOpenTracker={() => setIsTrackerOpen(true)}
       />
 
       <main>
@@ -79,6 +76,7 @@ export function App() {
           onExploreCatalog={handleExploreCatalog}
         />
         <AboutSection about={about} onExploreCatalog={handleExploreCatalog} />
+        <EventsSection events={events} onExploreCatalog={handleExploreCatalog} />
         <HowItWorksStrip />
         <Catalog
           products={products}
@@ -95,7 +93,7 @@ export function App() {
 
       <Footer
         onOpenOrder={() => openOrderDrawer('review')}
-        onOpenTracker={() => setIsTrackerOpen(true)}
+        onOpenTracker={() => openOrderDrawer('track')}
       />
 
       <MobileOrderBar
@@ -131,11 +129,6 @@ export function App() {
         onBeginEditingNote={beginEditingNote}
         onStartFreshOrder={startFreshOrder}
         onGenerateOrder={generateOrder}
-      />
-
-      <OrderTrackerModal
-        isOpen={isTrackerOpen}
-        onClose={() => setIsTrackerOpen(false)}
       />
     </>
   );

@@ -67,6 +67,13 @@ export function Footer({ onOpenOrder, onOpenTracker }) {
             <button
               type="button"
               className="site-footer__nav-link"
+              onClick={() => scrollToSection('eventos')}
+            >
+              Eventos
+            </button>
+            <button
+              type="button"
+              className="site-footer__nav-link"
               onClick={() => scrollToSection('catalogo')}
             >
               Catálogo

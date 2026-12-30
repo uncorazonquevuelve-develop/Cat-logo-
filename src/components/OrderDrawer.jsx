@@ -1,17 +1,45 @@
 import { useEffect, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
-import { formatCurrency } from '../services/orderService';
+import { CONTACT_CONFIG } from '../config/contact';
+import {
+  formatCurrency,
+  formatRequestedDate,
+  loadGeneratedOrders,
+  trackOrderByFolio,
+} from '../services/orderService';
 import { BrandWave } from './BrandWave';
 import { OrderForm } from './OrderForm';
 import { OrderNote } from './OrderNote';
 
+const TRACKING_STEPS = [
+  { key: 'received', label: 'Pedido recibido' },
+  { key: 'confirmed', label: 'Confirmado / Pago' },
+  { key: 'preparation', label: 'En preparación' },
+  { key: 'shipped', label: 'Enviado' },
+  { key: 'delivered', label: 'Entregado' },
+];
+
+function getProgressIndex(statusKey) {
+  switch (statusKey) {
+    case 'pagado_parcialmente':
+    case 'pagado':
+      return 1;
+    case 'en_preparacion':
+      return 2;
+    case 'enviado':
+      return 3;
+    case 'entregado':
+      return 4;
+    default:
+      return 0;
+  }
+}
+
 /**
- * Panel de "Mi pedido" diseñado como una nota personal de boutique.
- * Flujo interno en 3 pasos serenos con edición bidireccional:
- * 1. `review`  — Revisión de productos seleccionados y cantidades
- * 2. `details` — Datos de contacto validados (sin pagos)
- * 3. `ready`   — Nota oficial con folio lista para enviar por Instagram DM (y editable)
+ * Panel de "Mi pedido" con 2 pestañas limpias:
+ * - "Mi nota": selección de productos → datos de contacto → nota con folio
+ * - "Seguir mi pedido": consulta por número de folio sin iniciar sesión
  */
 export function OrderDrawer({
   isOpen,
@@ -29,17 +57,37 @@ export function OrderDrawer({
   onStartFreshOrder,
   onGenerateOrder,
 }) {
-  const [step, setStep] = useState(initialStep);
+  const [drawerTab, setDrawerTab] = useState('note'); // 'note' | 'track'
+  const [step, setStep] = useState('review');
   const [activeNote, setActiveNote] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Estado del buscador de seguimiento integrado dentro de Mi pedido
+  const [trackQuery, setTrackQuery] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackError, setTrackError] = useState('');
+  const [tracking, setTracking] = useState(null);
+  const [recentFolios, setRecentFolios] = useState([]);
+
   useEffect(() => {
     if (!isOpen) return;
-    if (initialStep === 'ready' && latestNote) {
-      setActiveNote(latestNote);
-      setStep('ready');
+    const recent = loadGeneratedOrders()
+      .map((o) => o.folio)
+      .filter(Boolean)
+      .slice(0, 4);
+    setRecentFolios(recent);
+    setTrackError('');
+
+    if (initialStep === 'track') {
+      setDrawerTab('track');
     } else {
-      setStep('review');
+      setDrawerTab('note');
+      if (initialStep === 'ready' && latestNote) {
+        setActiveNote(latestNote);
+        setStep('ready');
+      } else {
+        setStep('review');
+      }
     }
   }, [isOpen, initialStep, latestNote]);
 
@@ -58,6 +106,27 @@ export function OrderDrawer({
 
   if (!isOpen) return null;
 
+  const runTrackingLookup = async (folioToSearch) => {
+    setTrackLoading(true);
+    setTrackError('');
+    try {
+      const result = await trackOrderByFolio(folioToSearch);
+      if (result.ok) {
+        setTracking(result.tracking);
+      } else {
+        setTracking(null);
+        setTrackError(result.error);
+      }
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  const handleTrackSubmit = (event) => {
+    event.preventDefault();
+    runTrackingLookup(trackQuery);
+  };
+
   const handleSubmitCustomer = async (customerData) => {
     setIsSubmitting(true);
     try {
@@ -65,6 +134,11 @@ export function OrderDrawer({
       if (created) {
         setActiveNote(created);
         setStep('ready');
+        const updatedRecent = loadGeneratedOrders()
+          .map((o) => o.folio)
+          .filter(Boolean)
+          .slice(0, 4);
+        setRecentFolios(updatedRecent);
       }
     } finally {
       setIsSubmitting(false);
@@ -103,22 +177,28 @@ export function OrderDrawer({
   };
 
   const drawerHeading =
-    step === 'details'
-      ? 'Tus datos'
-      : step === 'ready'
-        ? 'Nota de pedido'
-        : BRAND_CONFIG.order.navLabel;
+    drawerTab === 'track'
+      ? 'Seguir mi pedido'
+      : step === 'details'
+        ? 'Tus datos'
+        : step === 'ready'
+          ? 'Nota de pedido'
+          : BRAND_CONFIG.order.navLabel;
 
   const drawerEyebrow =
-    step === 'details'
-      ? editingFolio
-        ? `Editando folio #${editingFolio}`
-        : 'Paso 2 de 2 · Un corazón que vuelve'
-      : step === 'ready' && activeNote
-        ? `Folio #${activeNote.folio}`
-        : editingFolio
+    drawerTab === 'track'
+      ? 'Consulta por folio · Sin iniciar sesión'
+      : step === 'details'
+        ? editingFolio
           ? `Editando folio #${editingFolio}`
-          : 'Un corazón que vuelve';
+          : 'Paso 2 de 2 · Un corazón que vuelve'
+        : step === 'ready' && activeNote
+          ? `Folio #${activeNote.folio}`
+          : editingFolio
+            ? `Editando folio #${editingFolio}`
+            : 'Un corazón que vuelve';
+
+  const activeStepIndex = tracking ? getProgressIndex(tracking.statusKey) : 0;
 
   return (
     <div
@@ -151,13 +231,227 @@ export function OrderDrawer({
           </button>
         </div>
 
+        {/* Pestañas internas dentro de Mi pedido: Mi nota | Seguir mi pedido */}
+        <div className="drawer-tabs" role="tablist" aria-label="Opciones de Mi pedido">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={drawerTab === 'note'}
+            className={`drawer-tab ${drawerTab === 'note' ? 'drawer-tab--active' : ''}`}
+            onClick={() => setDrawerTab('note')}
+          >
+            Mi nota{totals.totalQuantity > 0 ? ` · ${totals.totalQuantity}` : ''}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={drawerTab === 'track'}
+            className={`drawer-tab ${drawerTab === 'track' ? 'drawer-tab--active' : ''}`}
+            onClick={() => setDrawerTab('track')}
+          >
+            Seguir mi pedido
+          </button>
+        </div>
+
         <div className="drawer__body">
-          {step === 'ready' && activeNote ? (
+          {drawerTab === 'track' ? (
+            <div className="drawer-tracker">
+              <p className="order-form__intro">
+                Ingresa tu número de folio (por ejemplo <strong>UCQV-001</strong>)
+                para ver el estado actual de tus detalles.
+              </p>
+
+              <form className="tracker-search" onSubmit={handleTrackSubmit}>
+                <input
+                  type="text"
+                  className="field__input"
+                  placeholder="Ej. UCQV-001"
+                  value={trackQuery}
+                  onChange={(e) => setTrackQuery(e.target.value)}
+                  aria-label="Número de folio de pedido"
+                  required
+                />
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={trackLoading}
+                >
+                  {trackLoading ? 'Buscando...' : 'Consultar'}
+                </button>
+              </form>
+
+              {recentFolios.length > 0 && (
+                <div className="tracker-recents">
+                  <span>Tus notas recientes:</span>
+                  {recentFolios.map((folio) => (
+                    <button
+                      key={folio}
+                      type="button"
+                      className="tracker-recent-chip"
+                      onClick={() => {
+                        setTrackQuery(folio);
+                        runTrackingLookup(folio);
+                      }}
+                    >
+                      #{folio}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {trackError && (
+                <div className="tracker-error" role="alert">
+                  {trackError}
+                </div>
+              )}
+
+              {tracking && (
+                <div className="tracker-result">
+                  <div className="tracker-result__head">
+                    <div>
+                      <p className="tracker-result__folio">
+                        Pedido #{tracking.folio}
+                      </p>
+                      <p className="tracker-result__meta">
+                        {tracking.customerFirstName
+                          ? `Para ${tracking.customerFirstName} · `
+                          : ''}
+                        Creado el {tracking.createdDate}
+                      </p>
+                    </div>
+                    <span
+                      className={`tracker-status-pill tracker-status-pill--${tracking.calendarGroup}`}
+                    >
+                      {tracking.statusLabel}
+                    </span>
+                  </div>
+
+                  <p className="tracker-result__desc">{tracking.statusDescription}</p>
+
+                  <ol className="tracker-timeline" aria-label="Progreso del pedido">
+                    {TRACKING_STEPS.map((st, index) => {
+                      const isCompleted = index < activeStepIndex;
+                      const isCurrent = index === activeStepIndex;
+                      const stepLabel =
+                        st.key === 'confirmed' &&
+                        tracking.statusKey === 'pagado_parcialmente'
+                          ? 'Confirmado (pago parcial)'
+                          : st.key === 'confirmed' &&
+                              ['pagado', 'en_preparacion', 'enviado', 'entregado'].includes(
+                                tracking.statusKey
+                              )
+                            ? 'Pagado completamente'
+                            : st.label;
+
+                      return (
+                        <li
+                          key={st.key}
+                          className={`tracker-step ${
+                            isCompleted
+                              ? 'tracker-step--done'
+                              : isCurrent
+                                ? 'tracker-step--current'
+                                : ''
+                          }`}
+                        >
+                          <span className="tracker-step__dot" aria-hidden="true">
+                            {isCompleted ? '✓' : index + 1}
+                          </span>
+                          <span className="tracker-step__label">{stepLabel}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  <div className="tracker-info-box">
+                    {tracking.deliveryDate ? (
+                      <>
+                        <strong>Fecha acordada de entrega</strong>
+                        <span>
+                          {formatRequestedDate(tracking.deliveryDate)}
+                          {tracking.deliveryTime ? ` · ${tracking.deliveryTime}` : ''}
+                          {tracking.deliveryMethodLabel &&
+                          tracking.deliveryMethodLabel !== 'Por confirmar'
+                            ? ` · ${tracking.deliveryMethodLabel}`
+                            : ''}
+                        </span>
+                      </>
+                    ) : tracking.requestedDate ? (
+                      <>
+                        <strong>Fecha solicitada (en confirmación)</strong>
+                        <span>{formatRequestedDate(tracking.requestedDate)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Entrega</strong>
+                        <span>Fecha y modalidad por confirmar personalmente</span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="tracker-items">
+                    <p className="stationery-note__section-label">
+                      Resumen de piezas ({tracking.totalQuantity})
+                    </p>
+                    <ul className="stationery-note__list">
+                      {tracking.items.map((item, idx) => (
+                        <li key={idx} className="stationery-note__item">
+                          <span>
+                            {item.quantity} × {item.name}
+                          </span>
+                          <span>{formatCurrency(item.lineSubtotal)}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="stationery-note__totals" style={{ marginBottom: 0 }}>
+                      <div className="order-summary-row">
+                        <span>Subtotal productos</span>
+                        <span>{formatCurrency(tracking.subtotal)}</span>
+                      </div>
+                      <div className="order-summary-row">
+                        <span>Envío</span>
+                        <span>
+                          {tracking.shippingCost !== null
+                            ? formatCurrency(tracking.shippingCost)
+                            : 'Por confirmar'}
+                        </span>
+                      </div>
+                      <div className="order-summary-row order-summary-row--total">
+                        <span>Total final</span>
+                        <span>
+                          {tracking.finalTotal !== null
+                            ? formatCurrency(tracking.finalTotal)
+                            : 'Por confirmar'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="tracker-help">
+                    <a
+                      href={CONTACT_CONFIG.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn--outline btn--full"
+                    >
+                      ¿Tienes dudas? Escríbenos por Instagram ({CONTACT_CONFIG.instagramHandle})
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : step === 'ready' && activeNote ? (
             <OrderNote
               orderNote={activeNote}
               onEditProducts={handleEditProducts}
               onEditCustomer={handleEditCustomer}
               onStartNewOrder={handleStartNewOrder}
+              onTrackThisOrder={() => {
+                setTrackQuery(activeNote.folio);
+                setDrawerTab('track');
+                runTrackingLookup(activeNote.folio);
+              }}
               onClose={onClose}
             />
           ) : step === 'details' && items.length > 0 ? (
@@ -217,68 +511,68 @@ export function OrderDrawer({
                 {items.map((item) => {
                   const itemKey = item.lineKey || item.id;
                   return (
-                  <article key={itemKey} className="order-item">
-                    <img
-                      src={resolvePublicUrl(item.image)}
-                      alt={item.name}
-                      className="order-item__thumb"
-                    />
-                    <div className="order-item__info">
-                      <div className="order-item__top">
-                        <h3 className="order-item__name">{item.name}</h3>
-                        <span className="order-item__subtotal">
-                          {formatCurrency(item.price * item.quantity)}
-                        </span>
-                      </div>
-
-                      <p className="order-item__unit">
-                        {item.quantity} × {formatCurrency(item.price)} ·{' '}
-                        {item.code}
-                      </p>
-
-                      {item.pouchChoice?.name && (
-                        <p className="order-item__pouch">
-                          Monedero incluido: <strong>{item.pouchChoice.name}</strong>
-                        </p>
-                      )}
-
-                      <div className="order-item__controls">
-                        <div className="qty-control qty-control--compact">
-                          <button
-                            type="button"
-                            className="qty-control__btn"
-                            onClick={() =>
-                              onUpdateQuantity(itemKey, item.quantity - 1)
-                            }
-                            aria-label={`Disminuir cantidad de ${item.name}`}
-                          >
-                            −
-                          </button>
-                          <span className="qty-control__value">
-                            {item.quantity}
+                    <article key={itemKey} className="order-item">
+                      <img
+                        src={resolvePublicUrl(item.image)}
+                        alt={item.name}
+                        className="order-item__thumb"
+                      />
+                      <div className="order-item__info">
+                        <div className="order-item__top">
+                          <h3 className="order-item__name">{item.name}</h3>
+                          <span className="order-item__subtotal">
+                            {formatCurrency(item.price * item.quantity)}
                           </span>
-                          <button
-                            type="button"
-                            className="qty-control__btn"
-                            onClick={() =>
-                              onUpdateQuantity(itemKey, item.quantity + 1)
-                            }
-                            aria-label={`Aumentar cantidad de ${item.name}`}
-                          >
-                            +
-                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          className="order-item__remove"
-                          onClick={() => onRemoveItem(itemKey)}
-                        >
-                          Quitar
-                        </button>
+                        <p className="order-item__unit">
+                          {item.quantity} × {formatCurrency(item.price)} ·{' '}
+                          {item.code}
+                        </p>
+
+                        {item.pouchChoice?.name && (
+                          <p className="order-item__pouch">
+                            Monedero incluido: <strong>{item.pouchChoice.name}</strong>
+                          </p>
+                        )}
+
+                        <div className="order-item__controls">
+                          <div className="qty-control qty-control--compact">
+                            <button
+                              type="button"
+                              className="qty-control__btn"
+                              onClick={() =>
+                                onUpdateQuantity(itemKey, item.quantity - 1)
+                              }
+                              aria-label={`Disminuir cantidad de ${item.name}`}
+                            >
+                              −
+                            </button>
+                            <span className="qty-control__value">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              className="qty-control__btn"
+                              onClick={() =>
+                                onUpdateQuantity(itemKey, item.quantity + 1)
+                              }
+                              aria-label={`Aumentar cantidad de ${item.name}`}
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="order-item__remove"
+                            onClick={() => onRemoveItem(itemKey)}
+                          >
+                            Quitar
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
+                    </article>
                   );
                 })}
               </div>
@@ -286,7 +580,7 @@ export function OrderDrawer({
           )}
         </div>
 
-        {step === 'review' && items.length > 0 && (
+        {drawerTab === 'note' && step === 'review' && items.length > 0 && (
           <div className="drawer__footer">
             <div className="order-summary-lines">
               <div className="order-summary-row order-summary-row--strong">
