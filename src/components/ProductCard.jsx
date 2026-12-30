@@ -23,6 +23,14 @@ export function ProductCard({
     product.availabilityLabel || (isAvailable ? 'Disponible' : 'Agotado');
   const shape = EDITORIAL_SHAPES[index % EDITORIAL_SHAPES.length];
 
+  const gallery =
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : product.image
+        ? [product.image]
+        : [];
+  const coverImage = gallery[0] || product.image;
+
   return (
     <article className={`product-card product-card--shape-${shape}`}>
       <button
@@ -32,7 +40,7 @@ export function ProductCard({
         aria-label={`Ver detalle de ${product.name}`}
       >
         <img
-          src={resolvePublicUrl(product.image)}
+          src={resolvePublicUrl(coverImage)}
           alt={product.name}
           className="product-card__image"
           loading="lazy"
@@ -45,9 +53,14 @@ export function ProductCard({
           >
             {availabilityText}
           </span>
-          {product.customizable && (
-            <span className="custom-badge">Personalizable</span>
-          )}
+          <div className="product-card__badge-right">
+            {gallery.length > 1 && (
+              <span className="photo-count-badge">{gallery.length} fotos</span>
+            )}
+            {product.customizable && (
+              <span className="custom-badge">Personalizable</span>
+            )}
+          </div>
         </div>
       </button>
 
@@ -65,10 +78,7 @@ export function ProductCard({
           </span>
         </div>
 
-        <p className="product-card__code">
-          {product.code}
-          {product.isExample ? ' · Ejemplo' : ''}
-        </p>
+        <p className="product-card__code">{product.code}</p>
 
         <p className="product-card__desc">{product.description}</p>
 

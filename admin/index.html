@@ -603,15 +603,19 @@
         <form id="product-form" class="modal-card__body">
           <input id="prod-id" type="hidden" />
 
-          <div class="photo-upload-row">
-            <img id="prod-image-preview" src="/assets/products/rosario-azul.jpg" alt="Vista previa" class="photo-preview" />
-            <div class="photo-upload-controls">
-              <label class="btn btn--outline">
-                Subir / cambiar fotografía
-                <input id="prod-file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+          <!-- Galería múltiple de fotos del producto -->
+          <div class="manual-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <p class="order-card__section-title" style="margin:0;">Fotografías del producto</p>
+                <span class="muted small">Puedes subir varias fotos; la primera será la portada.</span>
+              </div>
+              <label class="btn btn--outline btn--sm">
+                + Agregar foto(s)
+                <input id="prod-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
               </label>
-              <input id="prod-image-url" type="text" class="input" placeholder="/assets/products/..." />
             </div>
+            <div id="prod-gallery-editor" class="admin-gallery-grid"></div>
           </div>
 
           <div class="form-grid-2">
@@ -670,10 +674,21 @@
               <input id="prod-customizable" type="checkbox" />
               <span>Acepta personalización</span>
             </label>
-            <label class="checkbox-row">
-              <input id="prod-example" type="checkbox" />
-              <span>Marcar como producto de ejemplo</span>
-            </label>
+          </div>
+
+          <!-- Imágenes de referencia para personalización (solo visible si Acepta personalización está activo) -->
+          <div id="prod-custom-gallery-box" class="manual-box hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <p class="order-card__section-title" style="margin:0;">Imágenes de lo que se puede personalizar</p>
+                <span class="muted small">Sube fotos de medallas, colores, hilos o dijes disponibles (con título opcional).</span>
+              </div>
+              <label class="btn btn--outline btn--sm">
+                + Subir opciones
+                <input id="prod-custom-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+              </label>
+            </div>
+            <div id="prod-custom-gallery-editor" class="admin-gallery-grid"></div>
           </div>
 
           <div class="modal-card__footer">

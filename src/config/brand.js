@@ -79,8 +79,6 @@ export const BRAND_CONFIG = {
   catalog: {
     title: 'Catálogo',
     subtitle: 'Piezas elegidas con intención para acompañarte en la oración o regalar con sentido.',
-    sampleNotice:
-      'Colección demostrativa · Los productos y precios mostrados son ejemplos editables para visualizar la experiencia de pedido.',
   },
   order: {
     navLabel: 'Mi pedido',

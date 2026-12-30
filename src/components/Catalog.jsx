@@ -31,8 +31,6 @@ export function Catalog({
   const activeCategoryLabel =
     safeCategories.find((cat) => cat.id === activeCategory)?.label || 'Todos';
 
-  const hasExamples = products.some((p) => p.isExample);
-
   return (
     <section id="catalogo" className="catalog-section" aria-labelledby="catalog-heading">
       <div className="container">
@@ -45,13 +43,6 @@ export function Catalog({
               {BRAND_CONFIG.catalog.subtitle}
             </p>
           </div>
-
-          {hasExamples && (
-            <p className="catalog-sample-note">
-              <span className="catalog-sample-note__dot" aria-hidden="true" />
-              <span>{BRAND_CONFIG.catalog.sampleNotice}</span>
-            </p>
-          )}
         </div>
 
         <CategoryFilter

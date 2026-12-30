@@ -37,6 +37,8 @@ const state = {
   draftCategories: [],
   heroImage: '',
   aboutImage: '',
+  draftProductImages: [],
+  draftCustomImages: [],
   manualOrderItems: [],
   calYear: todayDate.getFullYear(),
   calMonth: todayDate.getMonth(), // 0-11
@@ -931,6 +933,8 @@ function renderProducts() {
         state.catalog.categories.find((c) => c.id === p.category)?.label || p.category;
       const stockNum = Number(p.stock) || 0;
       const statusClass = !p.available || stockNum === 0 ? 'pill--danger' : stockNum <= 2 ? 'pill--warn' : 'pill--ok';
+      const photosCount = Array.isArray(p.images) && p.images.length > 0 ? p.images.length : 1;
+      const customImgsCount = Array.isArray(p.customizationImages) ? p.customizationImages.length : 0;
 
       return `
         <article class="prod-card" data-product-id="${escapeHtml(p.id)}">
@@ -943,7 +947,8 @@ function renderProducts() {
                 <span class="pill ${statusClass}">
                   ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
                 </span>
-                ${p.isExample ? '<span class="pill">Ejemplo</span>' : ''}
+                ${photosCount > 1 ? `<span class="pill">${photosCount} fotos</span>` : ''}
+                ${p.customizable ? `<span class="pill pill--partial">Personalizable${customImgsCount > 0 ? ` · ${customImgsCount}` : ''}</span>` : ''}
               </div>
             </div>
           </div>
@@ -971,6 +976,69 @@ function renderProducts() {
         </article>
       `;
     })
+    .join('');
+}
+
+function renderProductGalleryEditor() {
+  const wrap = document.getElementById('prod-gallery-editor');
+  if (state.draftProductImages.length === 0) {
+    wrap.innerHTML = `<p class="muted small" style="margin:0;">Aún no has agregado fotos. Toca <strong>+ Agregar foto(s)</strong> para subir una o varias imágenes.</p>`;
+    return;
+  }
+  wrap.innerHTML = state.draftProductImages
+    .map(
+      (url, idx) => `
+      <div class="admin-gallery-item">
+        <div class="admin-gallery-item__img-wrap">
+          <img src="${escapeHtml(url)}" alt="Foto ${idx + 1}" />
+          ${idx === 0 ? '<span class="admin-gallery-item__cover">Portada</span>' : ''}
+        </div>
+        <div class="admin-gallery-item__actions">
+          ${
+            idx > 0
+              ? `<button type="button" class="link-btn js-make-cover" data-index="${idx}" style="font-size:0.72rem;">Portada</button>`
+              : '<span class="muted small">Principal</span>'
+          }
+          <button type="button" class="link-btn js-remove-prod-img" data-index="${idx}" style="font-size:0.72rem; color:var(--rose-deep);">Quitar</button>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function renderCustomGalleryEditor() {
+  const box = document.getElementById('prod-custom-gallery-box');
+  const isCustom = document.getElementById('prod-customizable').checked;
+  box.classList.toggle('hidden', !isCustom);
+  if (!isCustom) return;
+
+  const wrap = document.getElementById('prod-custom-gallery-editor');
+  if (state.draftCustomImages.length === 0) {
+    wrap.innerHTML = `<p class="muted small" style="margin:0;">Sin imágenes todavía. Sube fotos de medallas, colores o dijes para que tus clientas elijan.</p>`;
+    return;
+  }
+  wrap.innerHTML = state.draftCustomImages
+    .map(
+      (entry, idx) => `
+      <div class="admin-gallery-item">
+        <div class="admin-gallery-item__img-wrap">
+          <img src="${escapeHtml(entry.url)}" alt="${escapeHtml(entry.label || `Opción ${idx + 1}`)}" />
+        </div>
+        <input
+          type="text"
+          class="admin-gallery-item__caption js-custom-img-label"
+          data-index="${idx}"
+          placeholder="Ej. Medallas, colores..."
+          value="${escapeHtml(entry.label || '')}"
+        />
+        <div class="admin-gallery-item__actions">
+          <span></span>
+          <button type="button" class="link-btn js-remove-custom-img" data-index="${idx}" style="font-size:0.72rem; color:var(--rose-deep);">Quitar</button>
+        </div>
+      </div>
+    `
+    )
     .join('');
 }
 
@@ -1003,11 +1071,28 @@ function openProductModal(product = null) {
   document.getElementById('prod-available').checked =
     product ? Boolean(product.available) : true;
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
-  document.getElementById('prod-example').checked = isNew ? false : Boolean(product?.isExample);
 
-  const imgUrl = product?.image || '/assets/products/rosario-azul.jpg';
-  document.getElementById('prod-image-url').value = imgUrl;
-  document.getElementById('prod-image-preview').src = imgUrl;
+  if (product) {
+    state.draftProductImages =
+      Array.isArray(product.images) && product.images.length > 0
+        ? [...product.images]
+        : product.image
+          ? [product.image]
+          : [];
+    state.draftCustomImages = Array.isArray(product.customizationImages)
+      ? product.customizationImages.map((entry) =>
+          typeof entry === 'string'
+            ? { url: entry, label: '' }
+            : { url: entry.url, label: entry.label || '' }
+        )
+      : [];
+  } else {
+    state.draftProductImages = [];
+    state.draftCustomImages = [];
+  }
+
+  renderProductGalleryEditor();
+  renderCustomGalleryEditor();
 
   const deleteBtn = document.getElementById('delete-product-btn');
   deleteBtn.classList.toggle('hidden', isNew);
@@ -1366,23 +1451,72 @@ function bindEvents() {
     }
   });
 
-  // Modal de producto
+  // Modal de producto: galería múltiple y fotos de personalización
   document.getElementById('close-product-modal').addEventListener('click', closeProductModal);
   document.getElementById('cancel-product-btn').addEventListener('click', closeProductModal);
-  document.getElementById('prod-image-url').addEventListener('input', (e) => {
-    document.getElementById('prod-image-preview').src = e.target.value;
-  });
+  document.getElementById('prod-customizable').addEventListener('change', renderCustomGalleryEditor);
 
   document.getElementById('prod-file-input').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     try {
-      const url = await uploadImageFile(file);
-      document.getElementById('prod-image-url').value = url;
-      document.getElementById('prod-image-preview').src = url;
-      showToast('Fotografía subida correctamente');
+      showToast(`Subiendo ${files.length} ${files.length === 1 ? 'foto' : 'fotos'}...`);
+      for (const file of files) {
+        const url = await uploadImageFile(file);
+        state.draftProductImages.push(url);
+      }
+      renderProductGalleryEditor();
+      showToast('Fotografías agregadas correctamente');
     } catch (err) {
       showToast(err.message);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('prod-gallery-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-make-cover')) {
+      const idx = Number(e.target.dataset.index);
+      const [picked] = state.draftProductImages.splice(idx, 1);
+      state.draftProductImages.unshift(picked);
+      renderProductGalleryEditor();
+    } else if (e.target.classList.contains('js-remove-prod-img')) {
+      const idx = Number(e.target.dataset.index);
+      state.draftProductImages.splice(idx, 1);
+      renderProductGalleryEditor();
+    }
+  });
+
+  document.getElementById('prod-custom-file-input').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    try {
+      showToast(`Subiendo ${files.length} ${files.length === 1 ? 'opción' : 'opciones'}...`);
+      for (const file of files) {
+        const url = await uploadImageFile(file);
+        state.draftCustomImages.push({ url, label: '' });
+      }
+      renderCustomGalleryEditor();
+      showToast('Imágenes de personalización subidas');
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('prod-custom-gallery-editor').addEventListener('input', (e) => {
+    if (e.target.classList.contains('js-custom-img-label')) {
+      const idx = Number(e.target.dataset.index);
+      state.draftCustomImages[idx].label = e.target.value;
+    }
+  });
+
+  document.getElementById('prod-custom-gallery-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-remove-custom-img')) {
+      const idx = Number(e.target.dataset.index);
+      state.draftCustomImages.splice(idx, 1);
+      renderCustomGalleryEditor();
     }
   });
 
@@ -1390,6 +1524,12 @@ function bindEvents() {
     e.preventDefault();
     const id = document.getElementById('prod-id').value;
     const stock = Math.max(0, Number.parseInt(document.getElementById('prod-stock').value, 10) || 0);
+    const isCustomizable = document.getElementById('prod-customizable').checked;
+    const images =
+      state.draftProductImages.length > 0
+        ? state.draftProductImages
+        : ['/assets/products/rosario-azul.jpg'];
+
     const payload = {
       name: document.getElementById('prod-name').value.trim(),
       code: document.getElementById('prod-code').value.trim(),
@@ -1401,9 +1541,11 @@ function bindEvents() {
       availabilityLabel: document.getElementById('prod-availability-label').value.trim(),
       customizationOptions: document.getElementById('prod-custom-options').value.trim(),
       available: stock > 0 && document.getElementById('prod-available').checked,
-      customizable: document.getElementById('prod-customizable').checked,
-      isExample: document.getElementById('prod-example').checked,
-      image: document.getElementById('prod-image-url').value.trim(),
+      customizable: isCustomizable,
+      isExample: false,
+      image: images[0],
+      images,
+      customizationImages: isCustomizable ? state.draftCustomImages : [],
     };
 
     if (id) {

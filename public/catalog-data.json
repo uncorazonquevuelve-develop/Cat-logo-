@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T20:52:40.799Z",
+  "updatedAt": "2026-12-30T17:29:43.997Z",
   "categories": [
     {
       "id": "todos",
@@ -38,14 +38,14 @@
       "name": "Rosario Cielo Sereno",
       "category": "rosarios",
       "description": "Cuentas en tono azul grisáceo mate con delicados engarces dorados. Un detalle sereno para acompañar tus momentos de oración.",
-      "details": "Producto de ejemplo · Incluye bolsita de resguardo.",
+      "details": "Incluye bolsita de resguardo.",
       "price": 250,
       "image": "/assets/products/rosario-azul.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Opción de elegir medalla o inicial en la cruz.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 4,
@@ -54,14 +54,14 @@
       "name": "Rosario Perla y Olivo",
       "category": "rosarios",
       "description": "Combinación suave de tonos verde salvia y perla marfil, pensado como un regalo atemporal lleno de paz.",
-      "details": "Producto de ejemplo · Presentación lista para obsequio.",
+      "details": "Presentación lista para obsequio.",
       "price": 280,
       "image": "/assets/products/rosario-olivo.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Se puede agregar tarjeta con dedicatoria breve.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 6,
@@ -70,14 +70,14 @@
       "name": "Rosario de Canilla Arena",
       "category": "rosarios-de-canilla",
       "description": "Un pequeño detalle en tonos crema y dorado suave para llevar contigo todos los días y recordar la oración.",
-      "details": "Producto de ejemplo · Formato ligero y práctico.",
+      "details": "Formato ligero y práctico.",
       "price": 190,
       "image": "/assets/products/rosario-canilla-arena.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": false,
       "customizationOptions": "",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 5,
@@ -86,14 +86,14 @@
       "name": "Rosario de Canilla Rosa Polvo",
       "category": "rosarios-de-canilla",
       "description": "Diseño delicado en tono rosa empolvado con acabado dorado sutil. Cercano, femenino y sencillo.",
-      "details": "Producto de ejemplo · Elaboración bajo pedido disponible.",
+      "details": "Elaboración bajo pedido disponible.",
       "price": 195,
       "image": "/assets/products/rosario-canilla-rosa.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Posibilidad de añadir inicial dorada.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 8,
@@ -102,14 +102,14 @@
       "name": "Denario Paz Interior",
       "category": "denarios",
       "description": "Denario compacto en verde salvia suave, ideal para llevar en la bolsa, el coche o la mesa de noche.",
-      "details": "Producto de ejemplo · Diez cuentas con cruz minimalista.",
+      "details": "Diez cuentas con cruz minimalista.",
       "price": 120,
       "image": "/assets/products/denario-paz.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": false,
       "customizationOptions": "",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 7,
@@ -118,14 +118,14 @@
       "name": "Denario Marfil Clásico",
       "category": "denarios",
       "description": "Cuentas tono marfil con acento azul profundo y medalla delicada. Sencillez que acompaña cada día.",
-      "details": "Producto de ejemplo · Ideal para recuerdos o detalles personales.",
+      "details": "Ideal para recuerdos o detalles personales.",
       "price": 135,
       "image": "/assets/products/denario-marfil.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Disponible para pedidos de recuerdos con tarjeta personalizada.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 6,
@@ -134,14 +134,14 @@
       "name": "Pulsera Camino de Gracia",
       "category": "pulseras",
       "description": "Hilo tejido en tono arena natural con pequeña cruz dorada y detalle azul grisáceo. Discreta y cómoda para el uso diario.",
-      "details": "Producto de ejemplo · Nudo deslizable ajustable.",
+      "details": "Nudo deslizable ajustable.",
       "price": 150,
       "image": "/assets/products/pulsera-gracia.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Puedes indicar si prefieres medida estándar o más pequeña.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 0,
@@ -150,14 +150,14 @@
       "name": "Pulsera Medalla Serena",
       "category": "pulseras",
       "description": "Cadena fina dorada con pequeña medalla ovalada y dos perlas sutiles. Un recordatorio discreto y luminoso.",
-      "details": "Producto de ejemplo · Acabado delicado con broche ajustable.",
+      "details": "Acabado delicado con broche ajustable.",
       "price": 210,
       "image": "/assets/products/pulsera-medalla.jpg",
       "available": false,
       "availabilityLabel": "Por confirmar / Agotado",
       "customizable": false,
       "customizationOptions": "",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 4,
@@ -166,14 +166,14 @@
       "name": "Llavero Refugio",
       "category": "llaveros",
       "description": "Llavero artesanal en tonos azul grisáceo y arena con medalla pequeña y borla de algodón natural.",
-      "details": "Producto de ejemplo · Ligero para llaves o bolsa.",
+      "details": "Ligero para llaves o bolsa.",
       "price": 165,
       "image": "/assets/products/llavero-refugio.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Puedes solicitar cambio de medalla sujeto a disponibilidad.",
-      "isExample": true
+      "isExample": false
     },
     {
       "stock": 3,
@@ -182,14 +182,14 @@
       "name": "Cajita de Oración UCQV",
       "category": "detalles-especiales",
       "description": "Set de regalo en caja de papel algodón con listón salvia, pensado para acompañar momentos especiales de fe.",
-      "details": "Producto de ejemplo · Incluye empaque especial y tarjeta.",
+      "details": "Incluye empaque especial y tarjeta.",
       "price": 390,
       "image": "/assets/products/detalle-cajita.jpg",
       "available": true,
       "availabilityLabel": "Disponible",
       "customizable": true,
       "customizationOptions": "Incluye mensaje personalizado escrito a mano en la tarjeta.",
-      "isExample": true
+      "isExample": false
     }
   ],
   "hero": {

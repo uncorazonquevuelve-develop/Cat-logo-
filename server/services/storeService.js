@@ -476,6 +476,33 @@ export function upsertProduct(productInput, existingId = null) {
 
   const id = existingId || productInput.id || `${slugBase}-${Date.now().toString(36)}`;
 
+  const rawImages = Array.isArray(productInput.images)
+    ? productInput.images.map((url) => String(url || '').trim()).filter(Boolean)
+    : [];
+  const primaryImage =
+    rawImages[0] ||
+    String(productInput.image || '/assets/products/rosario-azul.jpg').trim();
+  const normalizedImages =
+    rawImages.length > 0 ? Array.from(new Set(rawImages)) : [primaryImage];
+
+  const normalizedCustomImages = Array.isArray(productInput.customizationImages)
+    ? productInput.customizationImages
+        .map((entry) => {
+          if (typeof entry === 'string') {
+            const url = entry.trim();
+            return url ? { url, label: '' } : null;
+          }
+          if (entry && typeof entry === 'object' && entry.url) {
+            return {
+              url: String(entry.url).trim(),
+              label: String(entry.label || '').trim(),
+            };
+          }
+          return null;
+        })
+        .filter(Boolean)
+    : [];
+
   const record = {
     id,
     code: String(productInput.code || id.toUpperCase()).trim(),
@@ -485,14 +512,18 @@ export function upsertProduct(productInput, existingId = null) {
     details: String(productInput.details || '').trim(),
     price: priceNum,
     stock: stockNum,
-    image: String(productInput.image || '/assets/products/rosario-azul.jpg').trim(),
+    image: primaryImage,
+    images: normalizedImages,
     available,
     availabilityLabel:
       String(productInput.availabilityLabel || '').trim() ||
       (available ? 'Disponible' : 'Agotado'),
     customizable: Boolean(productInput.customizable),
     customizationOptions: String(productInput.customizationOptions || '').trim(),
-    isExample: Boolean(productInput.isExample),
+    customizationImages: Boolean(productInput.customizable)
+      ? normalizedCustomImages
+      : [],
+    isExample: false,
   };
 
   const idx = store.products.findIndex((p) => p.id === id);

@@ -32,7 +32,7 @@ export const PRODUCTS = [
     category: 'rosarios',
     description:
       'Cuentas en tono azul grisáceo mate con delicados engarces dorados. Un detalle sereno para acompañar tus momentos de oración.',
-    details: 'Producto de ejemplo · Incluye bolsita de resguardo.',
+    details: 'Incluye bolsita de resguardo.',
     price: 250,
     stock: 5,
     image: '/assets/products/rosario-azul.jpg',
@@ -40,7 +40,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Opción de elegir medalla o inicial en la cruz.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'ros-002',
@@ -49,7 +49,7 @@ export const PRODUCTS = [
     category: 'rosarios',
     description:
       'Combinación suave de tonos verde salvia y perla marfil, pensado como un regalo atemporal lleno de paz.',
-    details: 'Producto de ejemplo · Presentación lista para obsequio.',
+    details: 'Presentación lista para obsequio.',
     price: 280,
     stock: 4,
     image: '/assets/products/rosario-olivo.jpg',
@@ -57,7 +57,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Se puede agregar tarjeta con dedicatoria breve.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'can-001',
@@ -66,7 +66,7 @@ export const PRODUCTS = [
     category: 'rosarios-de-canilla',
     description:
       'Un pequeño detalle en tonos crema y dorado suave para llevar contigo todos los días y recordar la oración.',
-    details: 'Producto de ejemplo · Formato ligero y práctico.',
+    details: 'Formato ligero y práctico.',
     price: 190,
     stock: 6,
     image: '/assets/products/rosario-canilla-arena.jpg',
@@ -74,7 +74,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: false,
     customizationOptions: '',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'can-002',
@@ -83,7 +83,7 @@ export const PRODUCTS = [
     category: 'rosarios-de-canilla',
     description:
       'Diseño delicado en tono rosa empolvado con acabado dorado sutil. Cercano, femenino y sencillo.',
-    details: 'Producto de ejemplo · Elaboración bajo pedido disponible.',
+    details: 'Elaboración bajo pedido disponible.',
     price: 195,
     stock: 5,
     image: '/assets/products/rosario-canilla-rosa.jpg',
@@ -91,7 +91,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Posibilidad de añadir inicial dorada.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'den-001',
@@ -100,7 +100,7 @@ export const PRODUCTS = [
     category: 'denarios',
     description:
       'Denario compacto en verde salvia suave, ideal para llevar en la bolsa, el coche o la mesa de noche.',
-    details: 'Producto de ejemplo · Diez cuentas con cruz minimalista.',
+    details: 'Diez cuentas con cruz minimalista.',
     price: 120,
     stock: 8,
     image: '/assets/products/denario-paz.jpg',
@@ -108,7 +108,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: false,
     customizationOptions: '',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'den-002',
@@ -117,7 +117,7 @@ export const PRODUCTS = [
     category: 'denarios',
     description:
       'Cuentas tono marfil con acento azul profundo y medalla delicada. Sencillez que acompaña cada día.',
-    details: 'Producto de ejemplo · Ideal para recuerdos o detalles personales.',
+    details: 'Ideal para recuerdos o detalles personales.',
     price: 135,
     stock: 7,
     image: '/assets/products/denario-marfil.jpg',
@@ -125,7 +125,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Disponible para pedidos de recuerdos con tarjeta personalizada.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'pul-001',
@@ -134,7 +134,7 @@ export const PRODUCTS = [
     category: 'pulseras',
     description:
       'Hilo tejido en tono arena natural con pequeña cruz dorada y detalle azul grisáceo. Discreta y cómoda para el uso diario.',
-    details: 'Producto de ejemplo · Nudo deslizable ajustable.',
+    details: 'Nudo deslizable ajustable.',
     price: 150,
     stock: 6,
     image: '/assets/products/pulsera-gracia.jpg',
@@ -142,7 +142,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Puedes indicar si prefieres medida estándar o más pequeña.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'pul-002',
@@ -151,7 +151,7 @@ export const PRODUCTS = [
     category: 'pulseras',
     description:
       'Cadena fina dorada con pequeña medalla ovalada y dos perlas sutiles. Un recordatorio discreto y luminoso.',
-    details: 'Producto de ejemplo · Acabado delicado con broche ajustable.',
+    details: 'Acabado delicado con broche ajustable.',
     price: 210,
     stock: 0,
     image: '/assets/products/pulsera-medalla.jpg',
@@ -159,7 +159,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Por confirmar / Agotado',
     customizable: false,
     customizationOptions: '',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'lla-001',
@@ -168,7 +168,7 @@ export const PRODUCTS = [
     category: 'llaveros',
     description:
       'Llavero artesanal en tonos azul grisáceo y arena con medalla pequeña y borla de algodón natural.',
-    details: 'Producto de ejemplo · Ligero para llaves o bolsa.',
+    details: 'Ligero para llaves o bolsa.',
     price: 165,
     stock: 4,
     image: '/assets/products/llavero-refugio.jpg',
@@ -176,7 +176,7 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Puedes solicitar cambio de medalla sujeto a disponibilidad.',
-    isExample: true,
+    isExample: false,
   },
   {
     id: 'det-001',
@@ -185,7 +185,7 @@ export const PRODUCTS = [
     category: 'detalles-especiales',
     description:
       'Set de regalo en caja de papel algodón con listón salvia, pensado para acompañar momentos especiales de fe.',
-    details: 'Producto de ejemplo · Incluye empaque especial y tarjeta.',
+    details: 'Incluye empaque especial y tarjeta.',
     price: 390,
     stock: 3,
     image: '/assets/products/detalle-cajita.jpg',
@@ -193,6 +193,6 @@ export const PRODUCTS = [
     availabilityLabel: 'Disponible',
     customizable: true,
     customizationOptions: 'Incluye mensaje personalizado escrito a mano en la tarjeta.',
-    isExample: true,
+    isExample: false,
   },
 ];
