@@ -100,6 +100,9 @@ export function OrderNote({
                 <span className="stationery-note__item-name">{item.name}</span>
                 <span className="stationery-note__item-meta">
                   {item.quantity} × {formatCurrency(item.price)}
+                  {item.variantChoice?.name
+                    ? ` · Modelo: ${item.variantChoice.name}`
+                    : ''}
                   {item.pouchChoice?.name
                     ? ` · Monedero incluido: ${item.pouchChoice.name}`
                     : ''}

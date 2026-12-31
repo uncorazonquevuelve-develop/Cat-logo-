@@ -771,6 +771,10 @@
               <span>Visible como disponible para pedido</span>
             </label>
             <label class="checkbox-row">
+              <input id="prod-has-variants" type="checkbox" />
+              <span>Tiene varios modelos / piezas en la foto</span>
+            </label>
+            <label class="checkbox-row">
               <input id="prod-includes-pouch" type="checkbox" />
               <span>Incluye bolsita tipo monedero</span>
             </label>
@@ -778,6 +782,20 @@
               <input id="prod-customizable" type="checkbox" />
               <span>Acepta personalización</span>
             </label>
+          </div>
+
+          <!-- Variantes / Modelos individuales (ej. 2 productos en la misma foto) -->
+          <div id="prod-variants-box" class="manual-box hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <p class="order-card__section-title" style="margin:0;">Modelos / piezas individuales en este producto</p>
+                <span class="muted small">Agrega cada modelo con su propia foto, precio e inventario. Si uno llega a 0, se marca agotado individualmente.</span>
+              </div>
+              <button type="button" id="add-variant-btn" class="btn btn--outline btn--sm">
+                + Agregar modelo
+              </button>
+            </div>
+            <div id="prod-variants-editor" class="variants-editor"></div>
           </div>
 
           <div id="prod-pouch-note-box" class="manual-box hidden">

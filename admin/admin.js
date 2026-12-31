@@ -41,6 +41,7 @@ const state = {
   aboutImage: '',
   draftProductImages: [],
   draftCustomImages: [],
+  draftVariants: [],
   manualOrderItems: [],
   calYear: todayDate.getFullYear(),
   calMonth: todayDate.getMonth(), // 0-11
@@ -479,6 +480,7 @@ function renderOrders() {
                   <li>
                     <span>
                       ${item.quantity} × ${escapeHtml(item.name)} <span class="muted">(${escapeHtml(item.code)})</span>
+                      ${item.variantChoice?.name ? `<div class="muted small">↳ Modelo: <strong>${escapeHtml(item.variantChoice.name)}</strong></div>` : ''}
                       ${item.pouchChoice?.name ? `<div class="muted small">↳ Incluye monedero: <strong>${escapeHtml(item.pouchChoice.name)}</strong></div>` : ''}
                     </span>
                     <strong>${formatMXN(item.lineSubtotal)}</strong>
@@ -747,10 +749,12 @@ function renderCalendarDayDetail(eventsByDate) {
           ${ev.type === 'delivery' && o.deliveryTime ? `<div class="small" style="margin-top:4px;"><strong>Horario:</strong> ${escapeHtml(o.deliveryTime)}</div>` : ''}
           <ul class="order-card__items" style="margin: 8px 0;">
             ${(o.items || [])
-              .map(
-                (it) =>
-                  `<li><span>${it.quantity} × ${escapeHtml(it.name)}${it.pouchChoice?.name ? ` <span class="muted">(Monedero: ${escapeHtml(it.pouchChoice.name)})</span>` : ''}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`
-              )
+              .map((it) => {
+                const extras = [];
+                if (it.variantChoice?.name) extras.push(`Modelo: ${escapeHtml(it.variantChoice.name)}`);
+                if (it.pouchChoice?.name) extras.push(`Monedero: ${escapeHtml(it.pouchChoice.name)}`);
+                return `<li><span>${it.quantity} × ${escapeHtml(it.name)}${extras.length ? ` <span class="muted">(${extras.join(' · ')})</span>` : ''}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`;
+              })
               .join('')}
           </ul>
           ${o.customer?.customization ? `<div class="small" style="margin-top:4px;"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
@@ -959,6 +963,8 @@ function renderProducts() {
       const statusClass = !p.available || stockNum === 0 ? 'pill--danger' : stockNum <= 2 ? 'pill--warn' : 'pill--ok';
       const photosCount = Array.isArray(p.images) && p.images.length > 0 ? p.images.length : 1;
       const customImgsCount = Array.isArray(p.customizationImages) ? p.customizationImages.length : 0;
+      const variants = Array.isArray(p.variants) ? p.variants : [];
+      const hasVariants = variants.length > 0;
 
       return `
         <article class="prod-card" data-product-id="${escapeHtml(p.id)}">
@@ -971,6 +977,7 @@ function renderProducts() {
                 <span class="pill ${statusClass}">
                   ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
                 </span>
+                ${hasVariants ? `<span class="pill pill--paid">${variants.length} modelos</span>` : ''}
                 ${photosCount > 1 ? `<span class="pill">${photosCount} fotos</span>` : ''}
                 ${p.includesPouch ? '<span class="pill pill--shipped">Incluye monedero</span>' : ''}
                 ${p.customizable ? `<span class="pill pill--partial">Personalizable${customImgsCount > 0 ? ` · ${customImgsCount}` : ''}</span>` : ''}
@@ -978,26 +985,48 @@ function renderProducts() {
             </div>
           </div>
 
-          <div class="prod-card__quick">
-            <label>
-              Precio ($)
-              <input type="number" min="0" step="1" class="js-quick-price" value="${Number(p.price) || 0}" />
-            </label>
-            <label>
-              Stock
-              <input type="number" min="0" step="1" class="js-quick-stock" value="${stockNum}" />
-            </label>
-            <button type="button" class="btn btn--primary btn--sm js-quick-save">
-              Guardar
-            </button>
-          </div>
+          ${
+            hasVariants
+              ? `<div class="prod-variants-summary">
+                  ${variants
+                    .map(
+                      (v) =>
+                        `<span class="pill ${!v.available || (Number(v.stock) || 0) === 0 ? 'pill--danger' : 'pill--ok'}">${escapeHtml(v.name)}: ${!v.available || (Number(v.stock) || 0) === 0 ? 'Agotado' : v.stock}</span>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
 
-          <div class="prod-card__footer">
-            <span class="muted small">${escapeHtml((p.details || p.description || '').slice(0, 48))}</span>
-            <button type="button" class="btn btn--outline btn--sm js-edit-product">
-              Editar todo
-            </button>
-          </div>
+          ${
+            hasVariants
+              ? `<div class="prod-card__footer" style="border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+                  <span class="muted small">Gestiona stock/foto por modelo en Editar todo</span>
+                  <button type="button" class="btn btn--primary btn--sm js-edit-product">
+                    Editar modelos
+                  </button>
+                </div>`
+              : `<div class="prod-card__quick">
+                  <label>
+                    Precio ($)
+                    <input type="number" min="0" step="1" class="js-quick-price" value="${Number(p.price) || 0}" />
+                  </label>
+                  <label>
+                    Stock
+                    <input type="number" min="0" step="1" class="js-quick-stock" value="${stockNum}" />
+                  </label>
+                  <button type="button" class="btn btn--primary btn--sm js-quick-save">
+                    Guardar
+                  </button>
+                </div>
+
+                <div class="prod-card__footer">
+                  <span class="muted small">${escapeHtml((p.details || p.description || '').slice(0, 48))}</span>
+                  <button type="button" class="btn btn--outline btn--sm js-edit-product">
+                    Editar todo
+                  </button>
+                </div>`
+          }
         </article>
       `;
     })
@@ -1035,6 +1064,62 @@ function renderProductGalleryEditor() {
 function renderPouchNoteBox() {
   const checked = document.getElementById('prod-includes-pouch').checked;
   document.getElementById('prod-pouch-note-box').classList.toggle('hidden', !checked);
+}
+
+function renderVariantsEditor() {
+  const box = document.getElementById('prod-variants-box');
+  const enabled = document.getElementById('prod-has-variants').checked;
+  box.classList.toggle('hidden', !enabled);
+  if (!enabled) return;
+
+  const wrap = document.getElementById('prod-variants-editor');
+  if (state.draftVariants.length === 0) {
+    wrap.innerHTML = `<p class="muted small" style="margin:0;">Agrega al menos 2 modelos (por ejemplo "Modelo 1" y "Modelo 2") con su foto e inventario individual.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = state.draftVariants
+    .map((v, idx) => {
+      const thumb = v.image || state.draftProductImages[0] || '/assets/products/rosario-azul.jpg';
+      const isOut = !v.available || (Number(v.stock) || 0) === 0;
+      return `
+        <div class="variant-row" data-v-index="${idx}">
+          <div class="variant-row__photo">
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(v.name || `Modelo ${idx + 1}`)}" class="variant-row__thumb" />
+            <label class="link-btn" style="font-size:0.72rem; cursor:pointer;">
+              Foto
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="js-variant-file" data-v-index="${idx}" hidden />
+            </label>
+          </div>
+          <div class="variant-row__fields">
+            <div class="variant-row__grid">
+              <label class="field">
+                <span>Nombre del modelo *</span>
+                <input type="text" class="input js-variant-name" data-v-index="${idx}" placeholder="Ej. Modelo Azul / Izquierdo" value="${escapeHtml(v.name || '')}" />
+              </label>
+              <label class="field">
+                <span>Precio ($)</span>
+                <input type="number" min="0" step="1" class="input js-variant-price" data-v-index="${idx}" value="${v.price ?? ''}" />
+              </label>
+              <label class="field">
+                <span>Stock</span>
+                <input type="number" min="0" step="1" class="input js-variant-stock" data-v-index="${idx}" value="${Number(v.stock) || 0}" />
+              </label>
+            </div>
+            <div class="variant-row__foot">
+              <label class="checkbox-row" style="font-size:0.78rem;">
+                <input type="checkbox" class="js-variant-avail" data-v-index="${idx}" ${!isOut ? 'checked' : ''} />
+                <span>${isOut ? 'Agotado (0 disponibles)' : 'Disponible'}</span>
+              </label>
+              <button type="button" class="link-btn js-remove-variant" data-v-index="${idx}" style="font-size:0.74rem; color:var(--rose-deep);">
+                Quitar modelo
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
 }
 
 function renderCustomGalleryEditor() {
@@ -1100,6 +1185,8 @@ function openProductModal(product = null) {
     product?.customizationOptions || '';
   document.getElementById('prod-available').checked =
     product ? Boolean(product.available) : true;
+  document.getElementById('prod-has-variants').checked =
+    Array.isArray(product?.variants) && product.variants.length > 0;
   document.getElementById('prod-includes-pouch').checked = Boolean(product?.includesPouch);
   document.getElementById('prod-pouch-note').value = product?.pouchNote || '';
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
@@ -1118,12 +1205,24 @@ function openProductModal(product = null) {
             : { url: entry.url, label: entry.label || '' }
         )
       : [];
+    state.draftVariants = Array.isArray(product.variants)
+      ? product.variants.map((v) => ({
+          id: v.id || '',
+          name: v.name || '',
+          stock: Number(v.stock) || 0,
+          price: v.price ?? product.price ?? 0,
+          image: v.image || '',
+          available: v.available !== false && (Number(v.stock) || 0) > 0,
+        }))
+      : [];
   } else {
     state.draftProductImages = [];
     state.draftCustomImages = [];
+    state.draftVariants = [];
   }
 
   renderProductGalleryEditor();
+  renderVariantsEditor();
   renderPouchNoteBox();
   renderCustomGalleryEditor();
 
@@ -1606,6 +1705,79 @@ function bindEvents() {
   // Modal de producto: galería múltiple y fotos de personalización
   document.getElementById('close-product-modal').addEventListener('click', closeProductModal);
   document.getElementById('cancel-product-btn').addEventListener('click', closeProductModal);
+  document.getElementById('prod-has-variants').addEventListener('change', () => {
+    const enabled = document.getElementById('prod-has-variants').checked;
+    if (enabled && state.draftVariants.length === 0) {
+      const basePrice = Number(document.getElementById('prod-price').value) || 0;
+      state.draftVariants = [
+        { id: `var-1-${Date.now().toString(36)}`, name: 'Modelo 1', stock: 3, price: basePrice, image: '', available: true },
+        { id: `var-2-${Date.now().toString(36)}`, name: 'Modelo 2', stock: 3, price: basePrice, image: '', available: true },
+      ];
+    }
+    renderVariantsEditor();
+  });
+  document.getElementById('add-variant-btn').addEventListener('click', () => {
+    const basePrice = Number(document.getElementById('prod-price').value) || 0;
+    state.draftVariants.push({
+      id: `var-${Date.now().toString(36)}`,
+      name: `Modelo ${state.draftVariants.length + 1}`,
+      stock: 3,
+      price: basePrice,
+      image: '',
+      available: true,
+    });
+    renderVariantsEditor();
+  });
+  document.getElementById('prod-variants-editor').addEventListener('input', (e) => {
+    const idx = Number(e.target.dataset.vIndex);
+    if (!Number.isFinite(idx) || !state.draftVariants[idx]) return;
+    if (e.target.classList.contains('js-variant-name')) {
+      state.draftVariants[idx].name = e.target.value;
+    } else if (e.target.classList.contains('js-variant-price')) {
+      state.draftVariants[idx].price = Number(e.target.value) || 0;
+    } else if (e.target.classList.contains('js-variant-stock')) {
+      const st = Math.max(0, Number.parseInt(e.target.value, 10) || 0);
+      state.draftVariants[idx].stock = st;
+      state.draftVariants[idx].available = st > 0;
+      const row = e.target.closest('.variant-row');
+      if (row) {
+        const cb = row.querySelector('.js-variant-avail');
+        if (cb) cb.checked = st > 0;
+        const lbl = cb?.nextElementSibling;
+        if (lbl) lbl.textContent = st > 0 ? 'Disponible' : 'Agotado (0 disponibles)';
+      }
+    }
+  });
+  document.getElementById('prod-variants-editor').addEventListener('change', async (e) => {
+    const idx = Number(e.target.dataset.vIndex);
+    if (!Number.isFinite(idx) || !state.draftVariants[idx]) return;
+    if (e.target.classList.contains('js-variant-avail')) {
+      state.draftVariants[idx].available = e.target.checked;
+      if (e.target.checked && state.draftVariants[idx].stock === 0) {
+        state.draftVariants[idx].stock = 1;
+      }
+      renderVariantsEditor();
+    } else if (e.target.classList.contains('js-variant-file')) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('Subiendo foto del modelo...');
+        const url = await uploadImageFile(file);
+        state.draftVariants[idx].image = url;
+        renderVariantsEditor();
+        showToast('Foto del modelo subida ✓');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+  });
+  document.getElementById('prod-variants-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-remove-variant')) {
+      const idx = Number(e.target.dataset.vIndex);
+      state.draftVariants.splice(idx, 1);
+      renderVariantsEditor();
+    }
+  });
   document.getElementById('prod-includes-pouch').addEventListener('change', renderPouchNoteBox);
   document.getElementById('prod-customizable').addEventListener('change', renderCustomGalleryEditor);
 
@@ -1683,6 +1855,19 @@ function bindEvents() {
         ? state.draftProductImages
         : ['/assets/products/rosario-azul.jpg'];
 
+    const hasVariants = document.getElementById('prod-has-variants').checked;
+    const cleanedVariants = hasVariants
+      ? state.draftVariants
+          .map((v) => ({
+            ...v,
+            name: String(v.name || '').trim(),
+            stock: Math.max(0, Number.parseInt(v.stock, 10) || 0),
+            price: Number(v.price) || 0,
+            available: Boolean(v.available) && (Number.parseInt(v.stock, 10) || 0) > 0,
+          }))
+          .filter((v) => v.name)
+      : [];
+
     const payload = {
       name: document.getElementById('prod-name').value.trim(),
       code: document.getElementById('prod-code').value.trim(),
@@ -1693,13 +1878,17 @@ function bindEvents() {
       details: document.getElementById('prod-details').value.trim(),
       availabilityLabel: document.getElementById('prod-availability-label').value.trim(),
       customizationOptions: document.getElementById('prod-custom-options').value.trim(),
-      available: stock > 0 && document.getElementById('prod-available').checked,
+      available: hasVariants
+        ? cleanedVariants.some((v) => v.available && v.stock > 0) &&
+          document.getElementById('prod-available').checked
+        : stock > 0 && document.getElementById('prod-available').checked,
       includesPouch: document.getElementById('prod-includes-pouch').checked,
       pouchNote: document.getElementById('prod-pouch-note').value.trim(),
       customizable: isCustomizable,
       isExample: false,
       image: images[0],
       images,
+      variants: cleanedVariants,
       customizationImages: isCustomizable ? state.draftCustomImages : [],
     };
 

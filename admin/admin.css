@@ -319,6 +319,74 @@ body {
   font-size: 0.76rem;
 }
 
+/* Editor de modelos / variantes individuales */
+.variants-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.variant-row {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 12px;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  align-items: start;
+}
+
+.variant-row__photo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.variant-row__thumb {
+  width: 72px;
+  height: 86px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  background: var(--linen);
+}
+
+.variant-row__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.variant-row__grid {
+  display: grid;
+  grid-template-columns: 1.5fr 0.8fr 0.7fr;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .variant-row__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .variant-row__grid > label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.variant-row__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prod-variants-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 14px 10px;
+}
+
 /* Badges de fechas en tarjetas de pedidos */
 .order-schedule-pills {
   display: flex;

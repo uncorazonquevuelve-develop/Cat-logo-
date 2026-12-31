@@ -268,6 +268,14 @@ export function createOrUpdateOrder({
             included: Boolean(item.pouchChoice.included),
           }
         : null;
+    const variantChoice =
+      item.variantChoice && item.variantChoice.name
+        ? {
+            id: String(item.variantChoice.id || ''),
+            name: String(item.variantChoice.name).trim(),
+            image: String(item.variantChoice.image || ''),
+          }
+        : null;
     return {
       id: String(item.id || `custom-${Date.now().toString(36)}`),
       lineKey: String(item.lineKey || item.id || `custom-${Date.now().toString(36)}`),
@@ -277,6 +285,7 @@ export function createOrUpdateOrder({
       quantity: qty,
       lineSubtotal: price * qty,
       image: String(item.image || ''),
+      variantChoice,
       pouchChoice,
     };
   });
@@ -564,6 +573,44 @@ export function upsertProduct(productInput, existingId = null) {
         .filter(Boolean)
     : [];
 
+  const normalizedVariants = Array.isArray(productInput.variants)
+    ? productInput.variants
+        .map((v, idx) => {
+          if (!v || !String(v.name || '').trim()) return null;
+          const vStock = Math.max(0, Number.parseInt(v.stock, 10) || 0);
+          const vPrice =
+            v.price !== undefined && v.price !== '' && v.price !== null
+              ? Math.max(0, Number(v.price) || 0)
+              : priceNum;
+          const vExplicitAvail =
+            typeof v.available === 'boolean' ? v.available : vStock > 0;
+          const vAvailable = vStock === 0 ? false : vExplicitAvail;
+          return {
+            id: String(v.id || `var-${idx + 1}-${Date.now().toString(36)}`),
+            name: String(v.name).trim(),
+            stock: vStock,
+            price: vPrice,
+            image: String(v.image || '').trim(),
+            available: vAvailable,
+          };
+        })
+        .filter(Boolean)
+    : [];
+
+  const hasVariants = normalizedVariants.length > 0;
+  const effectiveStock = hasVariants
+    ? normalizedVariants.reduce((sum, v) => sum + v.stock, 0)
+    : stockNum;
+  const hasAnyAvailableVariant = hasVariants
+    ? normalizedVariants.some((v) => v.available && v.stock > 0)
+    : false;
+  const effectiveAvailable = hasVariants
+    ? hasAnyAvailableVariant && explicitAvailable
+    : available;
+  const effectivePrice = hasVariants
+    ? Math.min(...normalizedVariants.map((v) => v.price))
+    : priceNum;
+
   const record = {
     id,
     code: String(productInput.code || id.toUpperCase()).trim(),
@@ -571,14 +618,15 @@ export function upsertProduct(productInput, existingId = null) {
     category: String(productInput.category || 'rosarios').trim(),
     description: String(productInput.description || '').trim(),
     details: String(productInput.details || '').trim(),
-    price: priceNum,
-    stock: stockNum,
+    price: effectivePrice,
+    stock: effectiveStock,
     image: primaryImage,
     images: normalizedImages,
-    available,
+    variants: normalizedVariants,
+    available: effectiveAvailable,
     availabilityLabel:
       String(productInput.availabilityLabel || '').trim() ||
-      (available ? 'Disponible' : 'Agotado'),
+      (effectiveAvailable ? 'Disponible' : 'Agotado'),
     includesPouch: Boolean(productInput.includesPouch),
     pouchNote: String(productInput.pouchNote || '').trim(),
     customizable: Boolean(productInput.customizable),

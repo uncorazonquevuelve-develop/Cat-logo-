@@ -90,11 +90,12 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
 
   lines.push('', '🛍️ Productos:');
   for (const item of order.items || []) {
-    const pouchSuffix = item.pouchChoice?.name
-      ? ` (Monedero incluido: ${item.pouchChoice.name})`
-      : '';
+    const extras = [];
+    if (item.variantChoice?.name) extras.push(`Modelo: ${item.variantChoice.name}`);
+    if (item.pouchChoice?.name) extras.push(`Monedero incluido: ${item.pouchChoice.name}`);
+    const suffix = extras.length > 0 ? ` (${extras.join(' · ')})` : '';
     lines.push(
-      `• ${item.quantity} × ${item.name}${pouchSuffix} — ${formatMXN(item.lineSubtotal)}`
+      `• ${item.quantity} × ${item.name}${suffix} — ${formatMXN(item.lineSubtotal)}`
     );
   }
 

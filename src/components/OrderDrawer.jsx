@@ -530,6 +530,12 @@ export function OrderDrawer({
                           {item.code}
                         </p>
 
+                        {item.variantChoice?.name && (
+                          <p className="order-item__variant">
+                            Modelo: <strong>{item.variantChoice.name}</strong>
+                          </p>
+                        )}
+
                         {item.pouchChoice?.name && (
                           <p className="order-item__pouch">
                             Monedero incluido: <strong>{item.pouchChoice.name}</strong>

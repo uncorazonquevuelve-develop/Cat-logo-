@@ -15,16 +15,28 @@ export function ProductModal({
   const [selectedQty, setSelectedQty] = useState(1);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [zoomedCustomImage, setZoomedCustomImage] = useState(null);
+  const [selectedVariantId, setSelectedVariantId] = useState('');
   const [selectedPouchId, setSelectedPouchId] = useState('');
   const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
 
+  const variants = useMemo(() => {
+    if (!product || !Array.isArray(product.variants)) return [];
+    return product.variants.filter((v) => v && v.name);
+  }, [product]);
+
+  const hasVariants = variants.length > 0;
+
   const gallery = useMemo(() => {
     if (!product) return [];
-    if (Array.isArray(product.images) && product.images.length > 0) {
-      return product.images.filter(Boolean);
-    }
-    return product.image ? [product.image] : [];
-  }, [product]);
+    const base =
+      Array.isArray(product.images) && product.images.length > 0
+        ? product.images.filter(Boolean)
+        : product.image
+          ? [product.image]
+          : [];
+    const variantImgs = variants.map((v) => v.image).filter(Boolean);
+    return Array.from(new Set([...base, ...variantImgs]));
+  }, [product, variants]);
 
   const customizationImages = useMemo(() => {
     if (!product || !product.customizable) return [];
@@ -46,7 +58,16 @@ export function ProductModal({
     setZoomedCustomImage(null);
     setWantsExtraPouch(false);
     setSelectedPouchId(pouchProducts[0]?.id || '');
-  }, [product, pouchProducts]);
+
+    if (variants.length > 0) {
+      const firstAvailable = variants.find(
+        (v) => v.available !== false && (Number(v.stock) || 0) > 0
+      );
+      setSelectedVariantId(firstAvailable?.id || variants[0]?.id || '');
+    } else {
+      setSelectedVariantId('');
+    }
+  }, [product, pouchProducts, variants]);
 
   useEffect(() => {
     if (!product) return undefined;
@@ -73,6 +94,27 @@ export function ProductModal({
 
   if (!product) return null;
 
+  const selectedVariant = hasVariants
+    ? variants.find((v) => v.id === selectedVariantId) || variants[0] || null
+    : null;
+  const selectedVariantOut = selectedVariant
+    ? selectedVariant.available === false || (Number(selectedVariant.stock) || 0) === 0
+    : false;
+  const maxStock = hasVariants
+    ? Math.max(0, Number(selectedVariant?.stock) || 0)
+    : Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
+      ? Number(product.stock)
+      : 99;
+
+  const canOrderCurrent = hasVariants
+    ? Boolean(selectedVariant) && !selectedVariantOut && product.available !== false
+    : Boolean(product.available);
+
+  const activeUnitPrice =
+    hasVariants && selectedVariant && selectedVariant.price !== undefined
+      ? Number(selectedVariant.price)
+      : Number(product.price) || 0;
+
   const activePhoto = gallery[activePhotoIndex] || product.image;
   const selectedPouch =
     pouchProducts.find((p) => p.id === selectedPouchId) || pouchProducts[0] || null;
@@ -84,24 +126,47 @@ export function ProductModal({
     showOptionalPouchAddon && wantsExtraPouch && selectedPouch
       ? selectedPouch.price * selectedQty
       : 0;
-  const totalAddPrice = product.price * selectedQty + extraPouchCost;
+  const totalAddPrice = activeUnitPrice * selectedQty + extraPouchCost;
+
+  const handleSelectVariant = (variant) => {
+    setSelectedVariantId(variant.id);
+    setSelectedQty(1);
+    if (variant.image) {
+      const idx = gallery.indexOf(variant.image);
+      if (idx !== -1) setActivePhotoIndex(idx);
+    }
+  };
 
   const handleConfirmAdd = () => {
-    if (showIncludedPouch && selectedPouch) {
-      onAdd(product, selectedQty, {
-        pouchChoice: {
-          id: selectedPouch.id,
-          name: selectedPouch.name,
-          image: getProductCoverImage(selectedPouch),
-          included: true,
-        },
-      });
-    } else {
-      onAdd(product, selectedQty);
-      if (showOptionalPouchAddon && wantsExtraPouch && selectedPouch) {
-        onAdd(selectedPouch, selectedQty);
-      }
+    if (!canOrderCurrent) return;
+
+    const addOptions = {
+      unitPrice: activeUnitPrice,
+    };
+
+    if (hasVariants && selectedVariant) {
+      addOptions.variantChoice = {
+        id: selectedVariant.id,
+        name: selectedVariant.name,
+        image: selectedVariant.image || getProductCoverImage(product),
+      };
     }
+
+    if (showIncludedPouch && selectedPouch) {
+      addOptions.pouchChoice = {
+        id: selectedPouch.id,
+        name: selectedPouch.name,
+        image: getProductCoverImage(selectedPouch),
+        included: true,
+      };
+    }
+
+    onAdd(product, selectedQty, addOptions);
+
+    if (showOptionalPouchAddon && wantsExtraPouch && selectedPouch) {
+      onAdd(selectedPouch, selectedQty);
+    }
+
     onClose();
   };
 
@@ -195,10 +260,69 @@ export function ProductModal({
               {product.name}
             </h2>
             <p className="product-modal__price">
-              {formatCurrency(product.price)}
+              {formatCurrency(activeUnitPrice)}
             </p>
 
             <p className="product-modal__desc">{product.description}</p>
+
+            {/* SELECTOR DE MODELOS / VARIANTES INDIVIDUALES */}
+            {hasVariants && (
+              <div className="product-modal__box product-modal__box--variants">
+                <strong>Elige el modelo que prefieras</strong>
+                <p className="pouch-picker__label" style={{ marginTop: '4px' }}>
+                  Seleccionado:{' '}
+                  <em>
+                    {selectedVariant?.name || ''}
+                    {selectedVariantOut
+                      ? ' (Agotado)'
+                      : selectedVariant?.stock > 0
+                        ? ` · ${selectedVariant.stock} ${selectedVariant.stock === 1 ? 'disponible' : 'disponibles'}`
+                        : ''}
+                  </em>
+                </p>
+
+                <div className="variant-picker__grid">
+                  {variants.map((variant) => {
+                    const isOut =
+                      variant.available === false || (Number(variant.stock) || 0) === 0;
+                    const isPicked = selectedVariant?.id === variant.id;
+                    const vImg = variant.image || getProductCoverImage(product);
+
+                    return (
+                      <button
+                        key={variant.id || variant.name}
+                        type="button"
+                        className={`variant-swatch ${
+                          isPicked ? 'variant-swatch--selected' : ''
+                        } ${isOut ? 'variant-swatch--out' : ''}`}
+                        onClick={() => handleSelectVariant(variant)}
+                        aria-pressed={isPicked}
+                      >
+                        <div className="pouch-swatch__img-wrap">
+                          <img
+                            src={resolvePublicUrl(vImg)}
+                            alt={variant.name}
+                          />
+                          {isOut ? (
+                            <span className="variant-swatch__out-tag">Agotado</span>
+                          ) : isPicked ? (
+                            <span className="pouch-swatch__check" aria-hidden="true">
+                              ✓
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="pouch-swatch__name">{variant.name}</span>
+                        <span className="pouch-swatch__price">
+                          {isOut
+                            ? 'Sin existencia'
+                            : formatCurrency(variant.price ?? product.price)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {product.details && (
               <div className="product-modal__box">
@@ -355,7 +479,7 @@ export function ProductModal({
               )}
 
             <div className="product-modal__actions">
-              {product.available ? (
+              {canOrderCurrent ? (
                 <>
                   <div className="product-card__in-note">
                     <span className="field__label">Cantidad</span>
@@ -374,7 +498,9 @@ export function ProductModal({
                       <button
                         type="button"
                         className="qty-control__btn"
-                        onClick={() => setSelectedQty((q) => q + 1)}
+                        onClick={() =>
+                          setSelectedQty((q) => Math.min(maxStock, q + 1))
+                        }
                         aria-label="Aumentar cantidad"
                       >
                         +
@@ -405,7 +531,9 @@ export function ProductModal({
                 </>
               ) : (
                 <button type="button" className="btn btn--soft btn--full" disabled>
-                  Temporalmente agotado · Consúltanos para próximos lotes
+                  {hasVariants && selectedVariantOut
+                    ? `"${selectedVariant.name}" está agotado · Elige otro modelo disponible`
+                    : 'Temporalmente agotado · Consúltanos para próximos lotes'}
                 </button>
               )}
             </div>

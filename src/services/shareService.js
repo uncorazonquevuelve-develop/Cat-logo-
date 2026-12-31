@@ -32,10 +32,11 @@ export function buildOrderShareMessage(orderNote) {
     `Fecha: ${orderNote.formattedDate}`,
     '',
     ...orderNote.items.map((item) => {
-      const pouchSuffix = item.pouchChoice?.name
-        ? ` (Monedero incluido: ${item.pouchChoice.name})`
-        : '';
-      return `• ${item.quantity} × ${item.name}${pouchSuffix} — ${formatCurrency(item.lineSubtotal)}`;
+      const extras = [];
+      if (item.variantChoice?.name) extras.push(`Modelo: ${item.variantChoice.name}`);
+      if (item.pouchChoice?.name) extras.push(`Monedero incluido: ${item.pouchChoice.name}`);
+      const suffix = extras.length > 0 ? ` (${extras.join(' · ')})` : '';
+      return `• ${item.quantity} × ${item.name}${suffix} — ${formatCurrency(item.lineSubtotal)}`;
     }),
     '',
     `Subtotal: ${formatCurrency(orderNote.subtotal)}`,

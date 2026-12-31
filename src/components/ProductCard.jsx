@@ -21,9 +21,23 @@ export function ProductCard({
   onUpdateQuantity,
   onInspect,
 }) {
-  const isAvailable = product.available;
-  const availabilityText =
-    product.availabilityLabel || (isAvailable ? 'Disponible' : 'Agotado');
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const hasVariants = variants.length > 0;
+  const availableVariants = variants.filter(
+    (v) => v.available !== false && (Number(v.stock) || 0) > 0
+  );
+  const soldOutVariantsCount = variants.length - availableVariants.length;
+
+  const isAvailable = hasVariants
+    ? availableVariants.length > 0 && product.available !== false
+    : Boolean(product.available);
+
+  const availabilityText = !isAvailable
+    ? 'Agotado'
+    : hasVariants && soldOutVariantsCount > 0
+      ? `${availableVariants.length} disp. · ${soldOutVariantsCount} agotado`
+      : product.availabilityLabel || 'Disponible';
+
   const shape = EDITORIAL_SHAPES[index % EDITORIAL_SHAPES.length];
 
   const gallery =
@@ -35,6 +49,17 @@ export function ProductCard({
   const coverImage = getProductCoverImage(product);
   const needsPouchSelection =
     Boolean(product.includesPouch) && !isSelfPouch && hasPouchOptions;
+  const mustOpenModalToSelect = hasVariants || needsPouchSelection;
+
+  const variantPrices = hasVariants
+    ? variants.map((v) => Number(v.price) || Number(product.price) || 0)
+    : [];
+  const minPrice = hasVariants ? Math.min(...variantPrices) : product.price;
+  const maxPrice = hasVariants ? Math.max(...variantPrices) : product.price;
+  const priceDisplay =
+    hasVariants && minPrice !== maxPrice
+      ? `Desde ${formatCurrency(minPrice)}`
+      : formatCurrency(minPrice);
 
   return (
     <article className={`product-card product-card--shape-${shape}`}>
@@ -59,7 +84,12 @@ export function ProductCard({
             {availabilityText}
           </span>
           <div className="product-card__badge-right">
-            {gallery.length > 1 && (
+            {hasVariants && (
+              <span className="photo-count-badge">
+                {variants.length} modelos
+              </span>
+            )}
+            {!hasVariants && gallery.length > 1 && (
               <span className="photo-count-badge">{gallery.length} fotos</span>
             )}
             {product.customizable && (
@@ -78,14 +108,29 @@ export function ProductCard({
           >
             <h3 className="product-card__title">{product.name}</h3>
           </button>
-          <span className="product-card__price">
-            {formatCurrency(product.price)}
-          </span>
+          <span className="product-card__price">{priceDisplay}</span>
         </div>
 
         <p className="product-card__code">{product.code}</p>
 
         <p className="product-card__desc">{product.description}</p>
+
+        {hasVariants && (
+          <div className="product-card__variants-pills">
+            {variants.map((v) => {
+              const vOut = v.available === false || (Number(v.stock) || 0) === 0;
+              return (
+                <span
+                  key={v.id || v.name}
+                  className={`variant-mini-pill ${vOut ? 'variant-mini-pill--out' : ''}`}
+                >
+                  {v.name}
+                  {vOut ? ' · Agotado' : ''}
+                </span>
+              );
+            })}
+          </div>
+        )}
 
         {product.includesPouch && !isSelfPouch && (
           <p className="product-card__pouch-note">
@@ -99,15 +144,17 @@ export function ProductCard({
             <button type="button" className="btn btn--soft btn--full" disabled>
               Temporalmente agotado
             </button>
-          ) : needsPouchSelection ? (
+          ) : mustOpenModalToSelect ? (
             <button
               type="button"
               className="btn btn--outline btn--full"
               onClick={() => onInspect(product)}
             >
               {quantityInOrder > 0
-                ? `En tu pedido (${quantityInOrder}) · Elegir tono`
-                : 'Elegir monedero y agregar'}
+                ? `En tu pedido (${quantityInOrder}) · Elegir otro`
+                : hasVariants
+                  ? 'Elegir modelo y agregar'
+                  : 'Elegir monedero y agregar'}
             </button>
           ) : quantityInOrder > 0 ? (
             <div className="product-card__in-note">

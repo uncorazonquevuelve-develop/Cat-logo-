@@ -52,7 +52,18 @@ export function useOrder() {
   );
 
   const addItem = useCallback((product, quantityToAdd = 1, options = {}) => {
-    if (!product || !product.available) return;
+    if (!product) return;
+    const variantChoice =
+      options.variantChoice && options.variantChoice.name
+        ? {
+            id: options.variantChoice.id || '',
+            name: options.variantChoice.name,
+            image: options.variantChoice.image || '',
+          }
+        : null;
+
+    if (!variantChoice && !product.available) return;
+
     const pouchChoice =
       options.pouchChoice && options.pouchChoice.name
         ? {
@@ -63,14 +74,21 @@ export function useOrder() {
           }
         : null;
 
-    const lineKey = pouchChoice
-      ? `${product.id}__pouch__${pouchChoice.id || pouchChoice.name}`
-      : product.id;
+    const keyParts = [product.id];
+    if (variantChoice) keyParts.push(`var__${variantChoice.id || variantChoice.name}`);
+    if (pouchChoice) keyParts.push(`pouch__${pouchChoice.id || pouchChoice.name}`);
+    const lineKey = keyParts.join('__');
+
+    const unitPrice =
+      options.unitPrice !== undefined && options.unitPrice !== null
+        ? Number(options.unitPrice)
+        : product.price;
 
     const coverImage =
-      Array.isArray(product.images) && product.images.length > 0
+      variantChoice?.image ||
+      (Array.isArray(product.images) && product.images.length > 0
         ? product.images[0]
-        : product.image;
+        : product.image);
 
     setItems((prev) => {
       const existing = prev.find((item) => getItemKey(item) === lineKey);
@@ -88,9 +106,10 @@ export function useOrder() {
           lineKey,
           code: product.code,
           name: product.name,
-          price: product.price,
+          price: unitPrice,
           image: coverImage,
           quantity: quantityToAdd,
+          variantChoice,
           pouchChoice,
         },
       ];
@@ -130,6 +149,7 @@ export function useOrder() {
         price: item.price,
         image: item.image,
         quantity: item.quantity,
+        variantChoice: item.variantChoice || null,
         pouchChoice: item.pouchChoice || null,
       }))
     );
