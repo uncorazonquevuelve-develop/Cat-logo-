@@ -169,12 +169,14 @@ export function writeStore(store) {
  * categorías, portada, Nosotros y Eventos — NUNCA incluye pedidos ni secretos.
  */
 export function syncPublicCatalogSnapshot(store) {
+  const visibleProducts = (Array.isArray(store.products) ? store.products : [])
+    .filter((p) => !p.hiddenFromCatalog);
   const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
     .filter((ev) => ev.visible !== false);
   const publicPayload = {
     updatedAt: new Date().toISOString(),
     categories: store.categories,
-    products: store.products,
+    products: visibleProducts,
     hero: store.hero,
     about: store.about,
     events: store.events,
@@ -190,11 +192,13 @@ export function syncPublicCatalogSnapshot(store) {
 
 export function getPublicCatalog() {
   const store = readStore();
+  const visibleProducts = (Array.isArray(store.products) ? store.products : [])
+    .filter((p) => !p.hiddenFromCatalog);
   const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
     .filter((ev) => ev.visible !== false);
   return {
     categories: store.categories,
-    products: store.products,
+    products: visibleProducts,
     hero: store.hero,
     about: store.about,
     events: store.events,
@@ -634,6 +638,7 @@ export function upsertProduct(productInput, existingId = null) {
     customizationImages: Boolean(productInput.customizable)
       ? normalizedCustomImages
       : [],
+    hiddenFromCatalog: Boolean(productInput.hiddenFromCatalog),
     isExample: false,
   };
 
@@ -646,6 +651,65 @@ export function upsertProduct(productInput, existingId = null) {
 
   writeStore(store);
   return record;
+}
+
+/**
+ * Crea múltiples productos de golpe dentro de una categoría (carga masiva de fotos)
+ * realizando una sola escritura atómica en Supabase/disco.
+ */
+export function bulkCreateProducts(itemsList = []) {
+  const store = readStore();
+  const created = [];
+
+  for (let i = 0; i < itemsList.length; i += 1) {
+    const input = itemsList[i];
+    if (!input || !input.image) continue;
+    const stockNum = Math.max(0, Number.parseInt(input.stock, 10) || 0);
+    const priceNum = Math.max(0, Number(input.price) || 0);
+    const available = stockNum > 0 && input.available !== false;
+
+    const slugBase = String(input.code || input.name || 'producto')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32);
+
+    const id = `${slugBase || 'prod'}-${Date.now().toString(36)}-${i}`;
+    const imageUrl = String(input.image).trim();
+
+    const record = {
+      id,
+      code: String(input.code || `UCQV-${store.products.length + 1}`).trim(),
+      name: String(input.name || `Producto ${store.products.length + 1}`).trim(),
+      category: String(input.category || 'rosarios').trim(),
+      description: String(input.description || '').trim(),
+      details: String(input.details || '').trim(),
+      price: priceNum,
+      stock: stockNum,
+      image: imageUrl,
+      images: [imageUrl],
+      variants: [],
+      available,
+      availabilityLabel: available ? 'Disponible' : 'Agotado',
+      includesPouch: Boolean(input.includesPouch),
+      pouchNote: String(input.pouchNote || '').trim(),
+      customizable: Boolean(input.customizable),
+      customizationOptions: '',
+      customizationImages: [],
+      hiddenFromCatalog: Boolean(input.hiddenFromCatalog),
+      isExample: false,
+    };
+
+    store.products.push(record);
+    created.push(record);
+  }
+
+  if (created.length > 0) {
+    writeStore(store);
+  }
+  return created;
 }
 
 export function deleteProduct(productId) {

@@ -8,6 +8,7 @@ import {
   INQUIRY_STATUSES,
   ORDER_SOURCES,
   UPLOADS_DIR,
+  bulkCreateProducts,
   createInquiry,
   createOrUpdateOrder,
   deleteInquiryAdmin,
@@ -343,8 +344,21 @@ export function createAdminServer() {
           const store = readStore();
           return sendJson(res, 200, {
             ...getPublicCatalog(),
+            products: store.products || [],
             upcomingEvents: store.upcomingEvents || [],
           });
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/products/bulk') {
+          const body = await readJsonBody(req);
+          if (!Array.isArray(body.products) || body.products.length === 0) {
+            return sendJson(res, 400, {
+              error: 'Selecciona al menos una fotografía para crear productos.',
+            });
+          }
+          const created = bulkCreateProducts(body.products);
+          await flushCloudPersistence();
+          return sendJson(res, 201, { products: created, count: created.length });
         }
 
         if (method === 'POST' && pathname === '/api/admin/events') {

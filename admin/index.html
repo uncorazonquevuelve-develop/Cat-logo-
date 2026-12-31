@@ -255,6 +255,9 @@
             <select id="products-category-filter" class="input input--select">
               <option value="todos">Todas las categorías</option>
             </select>
+            <button type="button" id="bulk-upload-btn" class="btn btn--outline">
+              + Subir varias fotos
+            </button>
             <button type="button" id="new-product-btn" class="btn btn--primary">
               + Nuevo producto
             </button>
@@ -692,6 +695,87 @@
       </div>
     </div>
 
+    <!-- MODAL CARGA MASIVA DE FOTOS A UNA CATEGORÍA -->
+    <div id="bulk-upload-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-card--wide">
+        <div class="modal-card__head">
+          <h2>Subir varias fotos a una categoría</h2>
+          <button type="button" id="close-bulk-modal" class="icon-btn" aria-label="Cerrar">✕</button>
+        </div>
+
+        <form id="bulk-upload-form" class="modal-card__body">
+          <p class="muted small" style="margin:0;">
+            Selecciona varias fotos a la vez para crear los productos automáticamente en la categoría elegida. Después podrás editar el nombre, precio, stock o detalles de cada uno con calma.
+          </p>
+
+          <div class="manual-box">
+            <p class="order-card__section-title">1. Categoría y valores iniciales</p>
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Categoría destino *</span>
+                <select id="bulk-category" class="input"></select>
+              </label>
+              <label class="field">
+                <span>Precio base (MXN)</span>
+                <input id="bulk-price" type="number" min="0" step="1" class="input" value="0" />
+              </label>
+              <label class="field">
+                <span>Stock inicial</span>
+                <input id="bulk-stock" type="number" min="0" step="1" class="input" value="3" />
+              </label>
+            </div>
+
+            <div class="form-grid-2" style="margin-top:10px;">
+              <label class="field">
+                <span>Prefijo de código (auto-numerado)</span>
+                <input id="bulk-prefix" type="text" class="input" placeholder="Ej. ROS, BOL, DEN" />
+              </label>
+              <div style="display:flex; flex-direction:column; justify-content:center; gap:8px; padding-top:14px;">
+                <label class="checkbox-row">
+                  <input id="bulk-draft" type="checkbox" checked />
+                  <span>Guardar como <strong>borrador oculto</strong> mientras edito sus datos</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="checkbox-grid" style="margin-top:12px;">
+              <label class="checkbox-row">
+                <input id="bulk-includes-pouch" type="checkbox" />
+                <span>Incluyen bolsita tipo monedero</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="bulk-customizable" type="checkbox" />
+                <span>Aceptan personalización</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="manual-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <p class="order-card__section-title" style="margin:0;">2. Selecciona todas las fotos</p>
+                <span class="muted small">Se creará un producto por cada foto seleccionada.</span>
+              </div>
+              <label class="btn btn--primary btn--sm">
+                Elegir fotos
+                <input id="bulk-files-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+              </label>
+            </div>
+
+            <div id="bulk-preview-grid" class="admin-gallery-grid"></div>
+            <p id="bulk-progress" class="muted small hidden" style="margin:10px 0 0; font-weight:500;"></p>
+          </div>
+
+          <div class="modal-card__footer">
+            <button type="button" id="cancel-bulk-btn" class="btn btn--outline">Cancelar</button>
+            <button type="submit" id="bulk-submit-btn" class="btn btn--primary" disabled>
+              Subir y crear productos
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- MODAL CREAR / EDITAR PRODUCTO -->
     <div id="product-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
@@ -781,6 +865,10 @@
             <label class="checkbox-row">
               <input id="prod-customizable" type="checkbox" />
               <span>Acepta personalización</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="prod-hidden" type="checkbox" />
+              <span>Oculto (borrador, aún no visible al público)</span>
             </label>
           </div>
 

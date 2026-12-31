@@ -42,6 +42,7 @@ const state = {
   draftProductImages: [],
   draftCustomImages: [],
   draftVariants: [],
+  bulkQueue: [],
   manualOrderItems: [],
   calYear: todayDate.getFullYear(),
   calMonth: todayDate.getMonth(), // 0-11
@@ -974,6 +975,7 @@ function renderProducts() {
               <h3 class="prod-card__name">${escapeHtml(p.name)}</h3>
               <div class="muted small">${escapeHtml(p.code)} · ${escapeHtml(catLabel)}</div>
               <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                ${p.hiddenFromCatalog ? '<span class="pill pill--partial">Borrador (oculto)</span>' : ''}
                 <span class="pill ${statusClass}">
                   ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
                 </span>
@@ -1021,10 +1023,17 @@ function renderProducts() {
                 </div>
 
                 <div class="prod-card__footer">
-                  <span class="muted small">${escapeHtml((p.details || p.description || '').slice(0, 48))}</span>
-                  <button type="button" class="btn btn--outline btn--sm js-edit-product">
-                    Editar todo
-                  </button>
+                  <span class="muted small">${escapeHtml((p.details || p.description || '').slice(0, 42))}</span>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${
+                      p.hiddenFromCatalog
+                        ? '<button type="button" class="btn btn--primary btn--sm js-publish-product">Publicar</button>'
+                        : ''
+                    }
+                    <button type="button" class="btn btn--outline btn--sm js-edit-product">
+                      Editar todo
+                    </button>
+                  </div>
                 </div>`
           }
         </article>
@@ -1190,6 +1199,7 @@ function openProductModal(product = null) {
   document.getElementById('prod-includes-pouch').checked = Boolean(product?.includesPouch);
   document.getElementById('prod-pouch-note').value = product?.pouchNote || '';
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
+  document.getElementById('prod-hidden').checked = Boolean(product?.hiddenFromCatalog);
 
   if (product) {
     state.draftProductImages =
@@ -1233,6 +1243,106 @@ function openProductModal(product = null) {
 
 function closeProductModal() {
   document.getElementById('product-modal').classList.add('hidden');
+}
+
+// ============================================================================
+// MODAL: CARGA MASIVA DE FOTOS A UNA CATEGORÍA
+// ============================================================================
+
+function suggestPrefixFromCategory(catId, catLabel) {
+  const clean = String(catLabel || catId || 'UCQV')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  return (clean.slice(0, 3) || 'UCQ').padEnd(3, 'X');
+}
+
+function suggestNameFromFile(filename, categoryLabel, index) {
+  const base = String(filename || '')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  // Si parece nombre automático de cámara (IMG 1234, WhatsApp Image..., PXL..., DSC...)
+  if (!base || /^(img|pxl|dsc|whatsapp|photo|screenshot|image)\b/i.test(base) || /^\d+$/.test(base)) {
+    const singular = String(categoryLabel || 'Producto').replace(/s$/i, '');
+    return `${singular} ${index + 1}`;
+  }
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+function openBulkUploadModal() {
+  state.bulkQueue.forEach((item) => {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+  });
+  state.bulkQueue = [];
+  document.getElementById('bulk-upload-form').reset();
+
+  const catSelect = document.getElementById('bulk-category');
+  const editableCategories = (state.catalog.categories || []).filter((c) => c.id !== 'todos');
+  catSelect.innerHTML = editableCategories
+    .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`)
+    .join('');
+
+  const currentFilter = document.getElementById('products-category-filter').value;
+  if (currentFilter && currentFilter !== 'todos' && editableCategories.some((c) => c.id === currentFilter)) {
+    catSelect.value = currentFilter;
+  }
+
+  const chosenCat = editableCategories.find((c) => c.id === catSelect.value) || editableCategories[0];
+  document.getElementById('bulk-prefix').value = suggestPrefixFromCategory(chosenCat?.id, chosenCat?.label);
+  document.getElementById('bulk-progress').classList.add('hidden');
+  renderBulkPreviewGrid();
+  document.getElementById('bulk-upload-modal').classList.remove('hidden');
+}
+
+function closeBulkUploadModal() {
+  state.bulkQueue.forEach((item) => {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+  });
+  state.bulkQueue = [];
+  document.getElementById('bulk-upload-modal').classList.add('hidden');
+}
+
+function renderBulkPreviewGrid() {
+  const wrap = document.getElementById('bulk-preview-grid');
+  const submitBtn = document.getElementById('bulk-submit-btn');
+
+  if (state.bulkQueue.length === 0) {
+    wrap.innerHTML = `<p class="muted small" style="margin:0;">Todavía no has seleccionado fotos. Haz clic en <strong>Elegir fotos</strong> y selecciona todas las que quieras subir a esta categoría.</p>`;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Subir y crear productos';
+    return;
+  }
+
+  submitBtn.disabled = false;
+  submitBtn.textContent = `Subir y crear ${state.bulkQueue.length} ${state.bulkQueue.length === 1 ? 'producto' : 'productos'}`;
+
+  wrap.innerHTML = state.bulkQueue
+    .map(
+      (item, idx) => `
+      <div class="admin-gallery-item">
+        <div class="admin-gallery-item__img-wrap">
+          <img src="${escapeHtml(item.previewUrl)}" alt="${escapeHtml(item.name)}" />
+          <span class="admin-gallery-item__cover">#${idx + 1}</span>
+        </div>
+        <input
+          type="text"
+          class="admin-gallery-item__caption js-bulk-item-name"
+          data-index="${idx}"
+          value="${escapeHtml(item.name)}"
+          placeholder="Nombre provisional"
+        />
+        <div class="admin-gallery-item__actions">
+          <span></span>
+          <button type="button" class="link-btn js-bulk-remove" data-index="${idx}" style="font-size:0.72rem; color:var(--rose-deep);">
+            Quitar
+          </button>
+        </div>
+      </div>
+    `
+    )
+    .join('');
 }
 
 // ============================================================================
@@ -1667,7 +1777,110 @@ function bindEvents() {
   // Filtros y acciones de productos
   document.getElementById('products-search').addEventListener('input', renderProducts);
   document.getElementById('products-category-filter').addEventListener('change', renderProducts);
+  document.getElementById('bulk-upload-btn').addEventListener('click', openBulkUploadModal);
   document.getElementById('new-product-btn').addEventListener('click', () => openProductModal(null));
+
+  // Modal carga masiva de fotos
+  document.getElementById('close-bulk-modal').addEventListener('click', closeBulkUploadModal);
+  document.getElementById('cancel-bulk-btn').addEventListener('click', closeBulkUploadModal);
+  document.getElementById('bulk-category').addEventListener('change', (e) => {
+    const cat = (state.catalog.categories || []).find((c) => c.id === e.target.value);
+    document.getElementById('bulk-prefix').value = suggestPrefixFromCategory(cat?.id, cat?.label);
+  });
+
+  document.getElementById('bulk-files-input').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const catId = document.getElementById('bulk-category').value;
+    const catLabel =
+      (state.catalog.categories || []).find((c) => c.id === catId)?.label || 'Producto';
+
+    for (const file of files) {
+      const idx = state.bulkQueue.length;
+      state.bulkQueue.push({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        name: suggestNameFromFile(file.name, catLabel, idx),
+      });
+    }
+    e.target.value = '';
+    renderBulkPreviewGrid();
+  });
+
+  document.getElementById('bulk-preview-grid').addEventListener('input', (e) => {
+    if (e.target.classList.contains('js-bulk-item-name')) {
+      const idx = Number(e.target.dataset.index);
+      if (state.bulkQueue[idx]) state.bulkQueue[idx].name = e.target.value;
+    }
+  });
+
+  document.getElementById('bulk-preview-grid').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-bulk-remove')) {
+      const idx = Number(e.target.dataset.index);
+      const [removed] = state.bulkQueue.splice(idx, 1);
+      if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+      renderBulkPreviewGrid();
+    }
+  });
+
+  document.getElementById('bulk-upload-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.bulkQueue.length === 0) return;
+
+    const submitBtn = document.getElementById('bulk-submit-btn');
+    const progressEl = document.getElementById('bulk-progress');
+    const category = document.getElementById('bulk-category').value;
+    const basePrice = Math.max(0, Number(document.getElementById('bulk-price').value) || 0);
+    const baseStock = Math.max(0, Number.parseInt(document.getElementById('bulk-stock').value, 10) || 0);
+    const prefix = (document.getElementById('bulk-prefix').value.trim() || 'UCQV').toUpperCase();
+    const hiddenFromCatalog = document.getElementById('bulk-draft').checked;
+    const includesPouch = document.getElementById('bulk-includes-pouch').checked;
+    const customizable = document.getElementById('bulk-customizable').checked;
+
+    const existingInCat = (state.catalog.products || []).filter((p) => p.category === category).length;
+
+    submitBtn.disabled = true;
+    progressEl.classList.remove('hidden');
+
+    try {
+      const preparedProducts = [];
+      for (let i = 0; i < state.bulkQueue.length; i += 1) {
+        const entry = state.bulkQueue[i];
+        progressEl.textContent = `Subiendo fotografía ${i + 1} de ${state.bulkQueue.length}...`;
+        const uploadedUrl = await uploadImageFile(entry.file);
+        const codeNum = String(existingInCat + i + 1).padStart(3, '0');
+        preparedProducts.push({
+          name: (entry.name || `Producto ${i + 1}`).trim(),
+          code: `${prefix}-${codeNum}`,
+          category,
+          price: basePrice,
+          stock: baseStock,
+          image: uploadedUrl,
+          available: baseStock > 0,
+          includesPouch,
+          customizable,
+          hiddenFromCatalog,
+        });
+      }
+
+      progressEl.textContent = 'Guardando productos en Supabase...';
+      const res = await api('/api/admin/products/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ products: preparedProducts }),
+      });
+
+      closeBulkUploadModal();
+      document.getElementById('products-category-filter').value = category;
+      await loadAllData();
+      showToast(
+        `${res.count} ${res.count === 1 ? 'producto creado' : 'productos creados'} en la categoría ✓`
+      );
+    } catch (err) {
+      progressEl.textContent = `Error: ${err.message}`;
+      showToast(err.message);
+      submitBtn.disabled = false;
+    }
+  });
 
   document.getElementById('products-list').addEventListener('click', async (e) => {
     const card = e.target.closest('.prod-card');
@@ -1677,6 +1890,23 @@ function bindEvents() {
 
     if (e.target.classList.contains('js-edit-product')) {
       openProductModal(product);
+      return;
+    }
+
+    if (e.target.classList.contains('js-publish-product')) {
+      try {
+        await api(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...product,
+            hiddenFromCatalog: false,
+          }),
+        });
+        await loadAllData();
+        showToast(`"${product.name}" ya está publicado en el catálogo ✓`);
+      } catch (err) {
+        showToast(err.message);
+      }
       return;
     }
 
@@ -1885,6 +2115,7 @@ function bindEvents() {
       includesPouch: document.getElementById('prod-includes-pouch').checked,
       pouchNote: document.getElementById('prod-pouch-note').value.trim(),
       customizable: isCustomizable,
+      hiddenFromCatalog: document.getElementById('prod-hidden').checked,
       isExample: false,
       image: images[0],
       images,
