@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./admin.css?v=20270101e" />
+    <link rel="stylesheet" href="./admin.css?v=20270101f" />
   </head>
   <body>
     <!-- Pantalla de PIN opcional (solo si se configuró ADMIN_PASSWORD en .env) -->
@@ -333,6 +333,32 @@
                   Guardar portada
                 </button>
               </div>
+            </div>
+          </div>
+
+          <!-- Galería destacada de Inicio (Tríptico 3 fotos + Banner 2 fotos) -->
+          <div class="card" style="margin-top: 24px">
+            <div class="card__head">
+              <div>
+                <h2>Galería destacada de Inicio (Tríptico y Banner)</h2>
+                <span class="muted">Elige exactamente qué productos o fotos aparecen en las 3 imágenes destacadas y en el banner “Colección de Fe”.</span>
+              </div>
+            </div>
+
+            <p class="order-card__section-title" style="margin-top: 4px;">1. Tríptico superior (3 fotografías)</p>
+            <div id="showcase-triptych-editor" class="showcase-grid-3"></div>
+
+            <p class="order-card__section-title" style="margin-top: 22px;">2. Banner “Colección de Fe” (2 fotografías)</p>
+            <label class="field" style="max-width: 360px; margin-bottom: 12px;">
+              <span>Título sobre el banner</span>
+              <input id="showcase-banner-title" type="text" class="input" placeholder="Colección de Fe" />
+            </label>
+            <div id="showcase-banner-editor" class="showcase-grid-2"></div>
+
+            <div class="card__actions">
+              <button type="button" id="save-showcase-btn" class="btn btn--primary">
+                Guardar galería destacada
+              </button>
             </div>
           </div>
 
@@ -1004,6 +1030,6 @@
       </div>
     </div>
 
-    <script src="./admin.js?v=20270101e"></script>
+    <script src="./admin.js?v=20270101f"></script>
   </body>
 </html>

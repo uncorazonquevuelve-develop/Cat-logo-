@@ -39,6 +39,16 @@ const state = {
   draftCategories: [],
   heroImage: '',
   aboutImage: '',
+  draftShowcase: {
+    triptych: [
+      { productId: '', image: '', caption: '' },
+      { productId: '', image: '', caption: '' },
+      { productId: '', image: '', caption: '' },
+    ],
+    bannerTitle: 'Colección de Fe',
+    bannerLeftImage: '',
+    bannerRightImage: '',
+  },
   draftProductImages: [],
   draftCustomImages: [],
   draftCustomFields: [],
@@ -432,6 +442,20 @@ async function loadAllData() {
   state.draftCategories = (catalog.categories || []).filter((c) => c.id !== 'todos');
   state.heroImage = catalog.hero?.image || '';
   state.aboutImage = catalog.about?.image || '';
+  const sc = catalog.showcase || {};
+  state.draftShowcase = {
+    triptych: [0, 1, 2].map((idx) => {
+      const slot = (Array.isArray(sc.triptych) && sc.triptych[idx]) || {};
+      return {
+        productId: slot.productId || '',
+        image: slot.image || '',
+        caption: slot.caption || '',
+      };
+    }),
+    bannerTitle: sc.bannerTitle || 'Colección de Fe',
+    bannerLeftImage: sc.bannerLeftImage || '',
+    bannerRightImage: sc.bannerRightImage || '',
+  };
   state.dirtySections.clear();
 
   updateSidebarBadges();
@@ -2020,6 +2044,135 @@ function renderInquiries() {
     .join('');
 }
 
+function renderShowcaseEditor() {
+  const triptychWrap = document.getElementById('showcase-triptych-editor');
+  const bannerWrap = document.getElementById('showcase-banner-editor');
+  const titleInput = document.getElementById('showcase-banner-title');
+  if (!triptychWrap || !bannerWrap) return;
+
+  const products = (state.catalog.products || []).filter((p) => !p.hiddenFromCatalog);
+  const productsWithPhoto = products.filter(
+    (p) => (Array.isArray(p.images) && p.images[0]) || p.image
+  );
+  const getProdImg = (p) => (Array.isArray(p?.images) && p.images[0]) || p?.image || '';
+
+  const buildProductOptions = (selectedId) =>
+    `<option value="">Automático (según catálogo)</option>${products
+      .map(
+        (p) =>
+          `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.code)})</option>`
+      )
+      .join('')}`;
+
+  const slotLabels = ['Foto 1 · Izquierda', 'Foto 2 · Centro', 'Foto 3 · Derecha'];
+  triptychWrap.innerHTML = [0, 1, 2]
+    .map((idx) => {
+      const slot = state.draftShowcase.triptych[idx] || { productId: '', image: '', caption: '' };
+      const linked = slot.productId ? products.find((p) => p.id === slot.productId) : null;
+      const fallbackProd = productsWithPhoto[idx] || null;
+      const previewUrl =
+        slot.image ||
+        getProdImg(linked) ||
+        getProdImg(fallbackProd) ||
+        '/assets/brand/ucqv-monogram-dark.png';
+
+      return `
+        <div class="showcase-slot" data-triptych-index="${idx}">
+          <div class="showcase-slot__head">
+            <span>${slotLabels[idx]}</span>
+            ${slot.image ? '<span class="pill pill--ok">Foto propia</span>' : linked ? '<span class="pill pill--paid">Producto</span>' : '<span class="pill">Auto</span>'}
+          </div>
+          <img src="${escapeHtml(previewUrl)}" alt="${slotLabels[idx]}" class="showcase-slot__preview" />
+          <label class="field">
+            <span>Elegir producto del catálogo</span>
+            <select class="input js-sc-trip-prod" data-index="${idx}">
+              ${buildProductOptions(slot.productId)}
+            </select>
+          </label>
+          <label class="field">
+            <span>Pie de foto opcional</span>
+            <input
+              type="text"
+              class="input js-sc-trip-caption"
+              data-index="${idx}"
+              placeholder="${escapeHtml(linked?.name || 'Nombre del producto o frase')}"
+              value="${escapeHtml(slot.caption || '')}"
+            />
+          </label>
+          <div class="showcase-slot__actions">
+            <label class="btn btn--outline btn--sm" style="cursor:pointer;">
+              Subir foto propia
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="js-sc-trip-file" data-index="${idx}" hidden />
+            </label>
+            ${
+              slot.image
+                ? `<button type="button" class="link-btn js-sc-trip-clear-img" data-index="${idx}" style="font-size:0.74rem; color:var(--rose-deep);">Quitar foto propia</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  if (titleInput) {
+    titleInput.value = state.draftShowcase.bannerTitle || 'Colección de Fe';
+  }
+
+  const bannerSides = [
+    {
+      key: 'left',
+      label: 'Banner · Lado izquierdo',
+      img: state.draftShowcase.bannerLeftImage,
+      fallback: getProdImg(productsWithPhoto[3] || productsWithPhoto[0]),
+    },
+    {
+      key: 'right',
+      label: 'Banner · Lado derecho',
+      img: state.draftShowcase.bannerRightImage,
+      fallback: getProdImg(productsWithPhoto[4] || productsWithPhoto[1] || productsWithPhoto[0]),
+    },
+  ];
+
+  bannerWrap.innerHTML = bannerSides
+    .map((side) => {
+      const preview = side.img || side.fallback || '/assets/brand/ucqv-monogram-dark.png';
+      return `
+        <div class="showcase-slot" data-banner-side="${side.key}">
+          <div class="showcase-slot__head">
+            <span>${side.label}</span>
+            ${side.img ? '<span class="pill pill--ok">Personalizada</span>' : '<span class="pill">Auto</span>'}
+          </div>
+          <img src="${escapeHtml(preview)}" alt="${side.label}" class="showcase-slot__preview" />
+          <label class="field">
+            <span>O tomar la foto de un producto</span>
+            <select class="input js-sc-banner-prod" data-side="${side.key}">
+              <option value="">Seleccionar producto para usar su foto...</option>
+              ${productsWithPhoto
+                .map(
+                  (p) =>
+                    `<option value="${escapeHtml(getProdImg(p))}" ${getProdImg(p) === side.img ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.code)})</option>`
+                )
+                .join('')}
+            </select>
+          </label>
+          <div class="showcase-slot__actions">
+            <label class="btn btn--outline btn--sm" style="cursor:pointer;">
+              Subir foto propia
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="js-sc-banner-file" data-side="${side.key}" hidden />
+            </label>
+            ${
+              side.img
+                ? `<button type="button" class="link-btn js-sc-banner-clear" data-side="${side.key}" style="font-size:0.74rem; color:var(--rose-deep);">Volver a automático</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 function renderSiteEditor() {
   const catWrap = document.getElementById('categories-editor');
   catWrap.innerHTML = state.draftCategories
@@ -2038,6 +2191,8 @@ function renderSiteEditor() {
   document.getElementById('hero-subtitle-input').value = hero.subtitle || '';
   document.getElementById('hero-lead-input').value = hero.lead || '';
   document.getElementById('hero-phrase-input').value = hero.quietPhrase || '';
+
+  renderShowcaseEditor();
 
   const about = state.catalog.about || {};
   document.getElementById('about-preview').src = state.aboutImage || '/assets/brand/ucqv-monogram-dark.png';
@@ -3233,6 +3388,116 @@ function bindEvents() {
       });
       await loadAllData();
       showToast('Portada guardada correctamente ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Galería destacada (Tríptico + Banner Colección de Fe)
+  document.getElementById('showcase-triptych-editor').addEventListener('change', async (e) => {
+    const idx = Number(e.target.dataset.index);
+    if (!Number.isFinite(idx) || !state.draftShowcase.triptych[idx]) return;
+
+    if (e.target.classList.contains('js-sc-trip-prod')) {
+      state.draftShowcase.triptych[idx].productId = e.target.value;
+      renderShowcaseEditor();
+      state.dirtySections.add('site');
+    } else if (e.target.classList.contains('js-sc-trip-file')) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('Subiendo foto del tríptico...');
+        const url = await uploadImageFile(file);
+        state.draftShowcase.triptych[idx].image = url;
+        renderShowcaseEditor();
+        state.dirtySections.add('site');
+        showToast('Foto subida (recuerda presionar Guardar galería destacada)');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        e.target.value = '';
+      }
+    }
+  });
+
+  document.getElementById('showcase-triptych-editor').addEventListener('input', (e) => {
+    if (e.target.classList.contains('js-sc-trip-caption')) {
+      const idx = Number(e.target.dataset.index);
+      if (Number.isFinite(idx) && state.draftShowcase.triptych[idx]) {
+        state.draftShowcase.triptych[idx].caption = e.target.value;
+      }
+    }
+  });
+
+  document.getElementById('showcase-triptych-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-sc-trip-clear-img')) {
+      const idx = Number(e.target.dataset.index);
+      if (Number.isFinite(idx) && state.draftShowcase.triptych[idx]) {
+        state.draftShowcase.triptych[idx].image = '';
+        renderShowcaseEditor();
+        state.dirtySections.add('site');
+      }
+    }
+  });
+
+  document.getElementById('showcase-banner-title').addEventListener('input', (e) => {
+    state.draftShowcase.bannerTitle = e.target.value;
+  });
+
+  document.getElementById('showcase-banner-editor').addEventListener('change', async (e) => {
+    const side = e.target.dataset.side;
+    if (side !== 'left' && side !== 'right') return;
+    const fieldKey = side === 'left' ? 'bannerLeftImage' : 'bannerRightImage';
+
+    if (e.target.classList.contains('js-sc-banner-prod')) {
+      if (e.target.value) {
+        state.draftShowcase[fieldKey] = e.target.value;
+        renderShowcaseEditor();
+        state.dirtySections.add('site');
+      }
+    } else if (e.target.classList.contains('js-sc-banner-file')) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('Subiendo foto del banner...');
+        const url = await uploadImageFile(file);
+        state.draftShowcase[fieldKey] = url;
+        renderShowcaseEditor();
+        state.dirtySections.add('site');
+        showToast('Foto subida (recuerda presionar Guardar galería destacada)');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        e.target.value = '';
+      }
+    }
+  });
+
+  document.getElementById('showcase-banner-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-sc-banner-clear')) {
+      const side = e.target.dataset.side;
+      const fieldKey = side === 'left' ? 'bannerLeftImage' : 'bannerRightImage';
+      state.draftShowcase[fieldKey] = '';
+      renderShowcaseEditor();
+      state.dirtySections.add('site');
+    }
+  });
+
+  document.getElementById('save-showcase-btn').addEventListener('click', async () => {
+    try {
+      await api('/api/admin/site', {
+        method: 'PUT',
+        body: JSON.stringify({
+          showcase: {
+            triptych: state.draftShowcase.triptych,
+            bannerTitle: document.getElementById('showcase-banner-title').value.trim() || 'Colección de Fe',
+            bannerLeftImage: state.draftShowcase.bannerLeftImage,
+            bannerRightImage: state.draftShowcase.bannerRightImage,
+          },
+        }),
+      });
+      await loadAllData();
+      showToast('Galería destacada guardada correctamente ✓');
     } catch (err) {
       showToast(err.message);
     }

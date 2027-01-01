@@ -23,6 +23,7 @@ export function App() {
     products,
     categories,
     hero,
+    showcase,
     about,
     events,
     upcomingEvents,
@@ -181,6 +182,7 @@ export function App() {
         <Hero hero={hero} loading={loading} onExploreCatalog={handleExploreCatalog} />
         <EditorialShowcase
           products={products}
+          showcase={showcase}
           onInspectProduct={setSelectedProduct}
           onExploreCatalog={handleExploreCatalog}
         />

@@ -2,26 +2,54 @@ import { resolvePublicUrl } from '../config/assets';
 import { getProductCoverImage } from '../config/pouchHelper';
 
 /**
- * Bloques editoriales dinámicos que muestran exclusivamente fotografías reales
- * de los productos activos del catálogo (sin imágenes de prueba predefinidas).
+ * Bloques editoriales personalizables desde el Panel Privado (Tríptico + Banner):
+ * - Si la dueña configuró imágenes o productos específicos en `showcase`, se usan esos.
+ * - Si algún espacio quedó en "Automático", toma como respaldo los productos con foto.
  */
 export function EditorialShowcase({
   products = [],
+  showcase = null,
   onInspectProduct,
   onExploreCatalog,
 }) {
   const productsWithPhotos = products.filter((p) => Boolean(getProductCoverImage(p)));
-  if (productsWithPhotos.length === 0) return null;
-
-  const displayFeatured = productsWithPhotos.slice(0, 3);
+  const customTriptych = Array.isArray(showcase?.triptych) ? showcase.triptych : [];
   const positions = ['left', 'center', 'right'];
 
-  const bannerLeft = getProductCoverImage(
-    productsWithPhotos[3] || productsWithPhotos[0]
-  );
-  const bannerRight = getProductCoverImage(
-    productsWithPhotos[4] || productsWithPhotos[1] || productsWithPhotos[0]
-  );
+  const displayFeatured = [0, 1, 2]
+    .map((idx) => {
+      const slot = customTriptych[idx] || {};
+      const linkedProduct = slot.productId
+        ? products.find((p) => p.id === slot.productId) || null
+        : null;
+      const fallbackProduct = productsWithPhotos[idx] || null;
+      const effectiveProduct = linkedProduct || (!slot.image ? fallbackProduct : null);
+      const image =
+        slot.image ||
+        (effectiveProduct ? getProductCoverImage(effectiveProduct) : '');
+      const caption = slot.caption || effectiveProduct?.name || '';
+
+      if (!image) return null;
+      return {
+        key: `${idx}-${effectiveProduct?.id || image}`,
+        image,
+        caption,
+        product: effectiveProduct,
+      };
+    })
+    .filter(Boolean);
+
+  const bannerLeft =
+    showcase?.bannerLeftImage ||
+    getProductCoverImage(productsWithPhotos[3] || productsWithPhotos[0]);
+  const bannerRight =
+    showcase?.bannerRightImage ||
+    getProductCoverImage(
+      productsWithPhotos[4] || productsWithPhotos[1] || productsWithPhotos[0]
+    );
+  const bannerTitle = showcase?.bannerTitle || 'Colección de Fe';
+
+  if (displayFeatured.length === 0 && !bannerLeft && !bannerRight) return null;
 
   return (
     <>
@@ -29,22 +57,32 @@ export function EditorialShowcase({
         <section className="triptych-section" aria-label="Selección destacada">
           <div className="container">
             <div className="triptych-grid">
-              {displayFeatured.map((product, index) => (
+              {displayFeatured.map((entry, index) => (
                 <button
-                  key={product.id}
+                  key={entry.key}
                   type="button"
                   className={`triptych-card triptych-card--${positions[index]}`}
-                  onClick={() => onInspectProduct(product)}
-                  aria-label={`Ver detalle de ${product.name}`}
+                  onClick={() =>
+                    entry.product
+                      ? onInspectProduct(entry.product)
+                      : onExploreCatalog()
+                  }
+                  aria-label={
+                    entry.caption
+                      ? `Ver detalle de ${entry.caption}`
+                      : 'Explorar colección'
+                  }
                 >
                   <div className="triptych-card__frame">
                     <img
-                      src={resolvePublicUrl(getProductCoverImage(product))}
-                      alt={product.name}
+                      src={resolvePublicUrl(entry.image)}
+                      alt={entry.caption || 'Detalle artesanal UCQV'}
                       className="triptych-card__img"
                     />
                   </div>
-                  <span className="triptych-card__caption">{product.name}</span>
+                  {entry.caption && (
+                    <span className="triptych-card__caption">{entry.caption}</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -63,7 +101,7 @@ export function EditorialShowcase({
       )}
 
       {bannerLeft && bannerRight && (
-        <section className="feature-banner-section" aria-label="Colección de fe">
+        <section className="feature-banner-section" aria-label={bannerTitle}>
           <div className="container">
             <div className="feature-banner">
               <div className="feature-banner__panel">
@@ -85,7 +123,7 @@ export function EditorialShowcase({
 
               <div className="feature-banner__overlay">
                 <p className="feature-banner__eyebrow">Un corazón que vuelve</p>
-                <h2 className="feature-banner__title">Colección de Fe</h2>
+                <h2 className="feature-banner__title">{bannerTitle}</h2>
                 <button
                   type="button"
                   className="btn btn--outline-light"

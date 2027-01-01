@@ -60,12 +60,24 @@ function sanitizeProduct(product) {
   };
 }
 
+const DEFAULT_SHOWCASE = {
+  triptych: [
+    { productId: '', image: '', caption: '' },
+    { productId: '', image: '', caption: '' },
+    { productId: '', image: '', caption: '' },
+  ],
+  bannerTitle: 'Colección de Fe',
+  bannerLeftImage: '',
+  bannerRightImage: '',
+};
+
 function mergeCatalogPayload(payload) {
   if (!payload || typeof payload !== 'object') {
     return {
       products: DEFAULT_PRODUCTS,
       categories: DEFAULT_CATEGORIES,
       hero: BRAND_CONFIG.hero,
+      showcase: DEFAULT_SHOWCASE,
       about: BRAND_CONFIG.about,
       events: BRAND_CONFIG.events,
       upcomingEvents: [],
@@ -77,6 +89,15 @@ function mergeCatalogPayload(payload) {
     ...BRAND_CONFIG.hero,
     ...(payload.hero || {}),
   };
+  const rawShowcase = payload.showcase || DEFAULT_SHOWCASE;
+  const cleanTriptych = [0, 1, 2].map((idx) => {
+    const slot = (Array.isArray(rawShowcase.triptych) && rawShowcase.triptych[idx]) || {};
+    return {
+      productId: String(slot.productId || '').trim(),
+      image: cleanLegacyDemoImage(slot.image),
+      caption: String(slot.caption || '').trim(),
+    };
+  });
   const rawAbout = {
     ...BRAND_CONFIG.about,
     ...(payload.about || {}),
@@ -95,6 +116,12 @@ function mergeCatalogPayload(payload) {
     hero: {
       ...rawHero,
       image: cleanLegacyDemoImage(rawHero.image),
+    },
+    showcase: {
+      triptych: cleanTriptych,
+      bannerTitle: String(rawShowcase.bannerTitle || '').trim() || 'Colección de Fe',
+      bannerLeftImage: cleanLegacyDemoImage(rawShowcase.bannerLeftImage),
+      bannerRightImage: cleanLegacyDemoImage(rawShowcase.bannerRightImage),
     },
     about: {
       ...rawAbout,

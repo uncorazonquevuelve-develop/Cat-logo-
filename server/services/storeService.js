@@ -54,6 +54,16 @@ function buildInitialStore() {
       ...BRAND_CONFIG.hero,
       quietPhrase: BRAND_CONFIG.quietPhrase,
     },
+    showcase: {
+      triptych: [
+        { productId: '', image: '', caption: '' },
+        { productId: '', image: '', caption: '' },
+        { productId: '', image: '', caption: '' },
+      ],
+      bannerTitle: 'Colección de Fe',
+      bannerLeftImage: '',
+      bannerRightImage: '',
+    },
     about: {
       ...BRAND_CONFIG.about,
       paragraphs: [...BRAND_CONFIG.about.paragraphs],
@@ -262,6 +272,7 @@ export function syncPublicCatalogSnapshot(store) {
     categories: store.categories,
     products: visibleProducts,
     hero: store.hero,
+    showcase: store.showcase || buildInitialStore().showcase,
     about: store.about,
     events: store.events,
     upcomingEvents: visibleEvents,
@@ -283,6 +294,7 @@ export function getPublicCatalog() {
     categories: store.categories,
     products: visibleProducts,
     hero: store.hero,
+    showcase: store.showcase || buildInitialStore().showcase,
     about: store.about,
     events: store.events,
     upcomingEvents: visibleEvents,
@@ -1044,12 +1056,39 @@ export function deleteInquiryAdmin(id) {
   return true;
 }
 
-export function updateSiteContent({ hero, about, events, specialOrders }) {
+export function updateSiteContent({ hero, showcase, about, events, specialOrders }) {
   const store = readStore();
   if (hero && typeof hero === 'object') {
     store.hero = {
       ...store.hero,
       ...hero,
+    };
+  }
+  if (showcase && typeof showcase === 'object') {
+    const baseShowcase = store.showcase || buildInitialStore().showcase;
+    const nextTriptych = Array.isArray(showcase.triptych)
+      ? [0, 1, 2].map((idx) => {
+          const item = showcase.triptych[idx] || {};
+          return {
+            productId: String(item.productId || '').trim(),
+            image: String(item.image || '').trim(),
+            caption: String(item.caption || '').trim(),
+          };
+        })
+      : baseShowcase.triptych;
+
+    store.showcase = {
+      triptych: nextTriptych,
+      bannerTitle:
+        String(showcase.bannerTitle || '').trim() || 'Colección de Fe',
+      bannerLeftImage:
+        showcase.bannerLeftImage !== undefined
+          ? String(showcase.bannerLeftImage || '').trim()
+          : baseShowcase.bannerLeftImage || '',
+      bannerRightImage:
+        showcase.bannerRightImage !== undefined
+          ? String(showcase.bannerRightImage || '').trim()
+          : baseShowcase.bannerRightImage || '',
     };
   }
   if (about && typeof about === 'object') {
@@ -1084,6 +1123,7 @@ export function updateSiteContent({ hero, about, events, specialOrders }) {
   writeStore(store);
   return {
     hero: store.hero,
+    showcase: store.showcase || buildInitialStore().showcase,
     about: store.about,
     events: store.events,
     specialOrders: store.specialOrders,
