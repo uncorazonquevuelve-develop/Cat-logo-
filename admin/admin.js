@@ -111,6 +111,82 @@ function isModalOpen(modalId) {
   return Boolean(el && !el.classList.contains('hidden'));
 }
 
+function saveOpenModalState(modalInfo) {
+  try {
+    sessionStorage.setItem('ucqv_admin_open_modal', JSON.stringify(modalInfo));
+  } catch {
+    // Ignorar si sessionStorage está restringido
+  }
+}
+
+function clearOpenModalState() {
+  try {
+    sessionStorage.removeItem('ucqv_admin_open_modal');
+    sessionStorage.removeItem('ucqv_admin_modal_scroll');
+  } catch {
+    // Ignorar
+  }
+}
+
+function getActiveModalCard() {
+  const ids = ['product-modal', 'bulk-upload-modal', 'event-modal', 'manual-order-modal'];
+  for (const id of ids) {
+    if (isModalOpen(id)) {
+      return document.querySelector(`#${id} .modal-card`);
+    }
+  }
+  return null;
+}
+
+function restoreOpenModalAfterReload() {
+  try {
+    const raw = sessionStorage.getItem('ucqv_admin_open_modal');
+    if (!raw) return;
+    const info = JSON.parse(raw);
+    if (!info || typeof info !== 'object') return;
+
+    if (info.type === 'product') {
+      if (info.id && info.id !== '__new__') {
+        const prod = (state.catalog.products || []).find((p) => p.id === info.id);
+        if (prod) {
+          openProductModal(prod);
+        } else {
+          clearOpenModalState();
+          return;
+        }
+      } else {
+        openProductModal(null);
+      }
+    } else if (info.type === 'event') {
+      if (info.id && info.id !== '__new__') {
+        const ev = (state.catalog.upcomingEvents || []).find((x) => x.id === info.id);
+        if (ev) {
+          openEventModal(ev);
+        } else {
+          clearOpenModalState();
+          return;
+        }
+      } else {
+        openEventModal(null);
+      }
+    } else if (info.type === 'bulk') {
+      openBulkUploadModal();
+    } else if (info.type === 'manualOrder') {
+      openManualOrderModal(info.prefillDeliveryDate || '');
+    }
+
+    const savedModalScroll = Number(sessionStorage.getItem('ucqv_admin_modal_scroll') || 0);
+    if (savedModalScroll > 0) {
+      window.requestAnimationFrame(() => {
+        const card = getActiveModalCard();
+        if (card) card.scrollTop = savedModalScroll;
+      });
+    }
+  } catch {
+    clearOpenModalState();
+  }
+}
+
 function getProductModalSnapshot() {
   return JSON.stringify({
     id: document.getElementById('prod-id')?.value || '',
@@ -1068,11 +1144,13 @@ function openManualOrderModal(prefillDeliveryDate = '') {
   renderManualOrderItems();
   document.getElementById('manual-order-modal').classList.remove('hidden');
   state.modalSnapshots.manualOrder = getManualOrderSnapshot();
+  saveOpenModalState({ type: 'manualOrder', prefillDeliveryDate: prefillDeliveryDate || '' });
 }
 
 function closeManualOrderModal() {
   document.getElementById('manual-order-modal').classList.add('hidden');
   state.modalSnapshots.manualOrder = '';
+  clearOpenModalState();
 }
 
 async function requestCloseManualOrderModal() {
@@ -1511,11 +1589,13 @@ function openProductModal(product = null) {
   deleteBtn.classList.toggle('hidden', isNew);
   modal.classList.remove('hidden');
   state.modalSnapshots.product = getProductModalSnapshot();
+  saveOpenModalState({ type: 'product', id: product?.id || '__new__' });
 }
 
 function closeProductModal() {
   document.getElementById('product-modal').classList.add('hidden');
   state.modalSnapshots.product = '';
+  clearOpenModalState();
 }
 
 async function requestCloseProductModal() {
@@ -1582,6 +1662,7 @@ function openBulkUploadModal() {
   document.getElementById('bulk-progress').classList.add('hidden');
   renderBulkPreviewGrid();
   document.getElementById('bulk-upload-modal').classList.remove('hidden');
+  saveOpenModalState({ type: 'bulk' });
 }
 
 function closeBulkUploadModal() {
@@ -1590,6 +1671,7 @@ function closeBulkUploadModal() {
   });
   state.bulkQueue = [];
   document.getElementById('bulk-upload-modal').classList.add('hidden');
+  clearOpenModalState();
 }
 
 async function requestCloseBulkUploadModal() {
@@ -1790,11 +1872,13 @@ function openEventModal(ev = null) {
   document.getElementById('delete-event-btn').classList.toggle('hidden', isNew);
   document.getElementById('event-modal').classList.remove('hidden');
   state.modalSnapshots.event = getEventModalSnapshot();
+  saveOpenModalState({ type: 'event', id: ev?.id || '__new__' });
 }
 
 function closeEventModal() {
   document.getElementById('event-modal').classList.add('hidden');
   state.modalSnapshots.event = '';
+  clearOpenModalState();
 }
 
 async function requestCloseEventModal() {
@@ -2850,59 +2934,68 @@ function bindEvents() {
     sessionStorage.setItem('ucqv_admin_prod_cat', e.target.value || 'todos');
   });
 
-  // Tecla Escape global: cierra popups o pregunta si hay cambios pendientes
-  document.addEventListener('keydown', async (e) => {
-    if (e.key !== 'Escape') return;
+  // Tecla Escape global (fase de captura): funciona incluso dentro de inputs/selects
+  window.addEventListener(
+    'keydown',
+    async (e) => {
+      if (e.key !== 'Escape') return;
 
-    if (isModalOpen('unsaved-confirm-modal')) {
-      e.preventDefault();
-      resolveConfirmModal(false);
-      return;
-    }
-    if (isModalOpen('product-modal')) {
-      e.preventDefault();
-      await requestCloseProductModal();
-      return;
-    }
-    if (isModalOpen('bulk-upload-modal')) {
-      e.preventDefault();
-      await requestCloseBulkUploadModal();
-      return;
-    }
-    if (isModalOpen('event-modal')) {
-      e.preventDefault();
-      await requestCloseEventModal();
-      return;
-    }
-    if (isModalOpen('manual-order-modal')) {
-      e.preventDefault();
-      await requestCloseManualOrderModal();
-      return;
-    }
-
-    // Si está navegando en una pestaña con ediciones sin guardar, preguntar si desea descartarlas
-    if (state.dirtySections.has(state.tab)) {
-      e.preventDefault();
-      const ok = await askConfirmModal({
-        eyebrow: 'Cambios pendientes',
-        title: '¿Descartar cambios sin guardar?',
-        message: `Tienes cambios pendientes en "${TAB_TITLES[state.tab] || 'esta sección'}". ¿Deseas descartarlos y volver a los datos guardados?`,
-        confirmLabel: 'Descartar cambios',
-        cancelLabel: 'Seguir editando',
-      });
-      if (ok) {
-        state.dirtySections.delete(state.tab);
-        if (state.tab === 'site') renderSiteEditor();
-        if (state.tab === 'telegram') renderTelegram();
-        if (state.tab === 'products') renderProducts();
-        if (state.tab === 'orders') renderOrders();
-        if (state.tab === 'inquiries') renderInquiries();
-        showToast('Cambios descartados');
+      if (isModalOpen('unsaved-confirm-modal')) {
+        e.preventDefault();
+        e.stopPropagation();
+        resolveConfirmModal(false);
+        return;
       }
-    } else if (document.activeElement && typeof document.activeElement.blur === 'function') {
-      document.activeElement.blur();
-    }
-  });
+      if (isModalOpen('product-modal')) {
+        e.preventDefault();
+        e.stopPropagation();
+        await requestCloseProductModal();
+        return;
+      }
+      if (isModalOpen('bulk-upload-modal')) {
+        e.preventDefault();
+        e.stopPropagation();
+        await requestCloseBulkUploadModal();
+        return;
+      }
+      if (isModalOpen('event-modal')) {
+        e.preventDefault();
+        e.stopPropagation();
+        await requestCloseEventModal();
+        return;
+      }
+      if (isModalOpen('manual-order-modal')) {
+        e.preventDefault();
+        e.stopPropagation();
+        await requestCloseManualOrderModal();
+        return;
+      }
+
+      // Si está navegando en una pestaña con ediciones sin guardar, preguntar si desea descartarlas
+      if (state.dirtySections.has(state.tab)) {
+        e.preventDefault();
+        const ok = await askConfirmModal({
+          eyebrow: 'Cambios pendientes',
+          title: '¿Descartar cambios sin guardar?',
+          message: `Tienes cambios pendientes en "${TAB_TITLES[state.tab] || 'esta sección'}". ¿Deseas descartarlos y volver a los datos guardados?`,
+          confirmLabel: 'Descartar cambios',
+          cancelLabel: 'Seguir editando',
+        });
+        if (ok) {
+          state.dirtySections.delete(state.tab);
+          if (state.tab === 'site') renderSiteEditor();
+          if (state.tab === 'telegram') renderTelegram();
+          if (state.tab === 'products') renderProducts();
+          if (state.tab === 'orders') renderOrders();
+          if (state.tab === 'inquiries') renderInquiries();
+          showToast('Cambios descartados');
+        }
+      } else if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+    },
+    true
+  );
 
   // Guardar posición de scroll y proteger recarga si hay cambios sin guardar
   let scrollSaveTimer = null;
@@ -2920,6 +3013,10 @@ function bindEvents() {
   window.addEventListener('beforeunload', (e) => {
     sessionStorage.setItem('ucqv_admin_tab', state.tab);
     sessionStorage.setItem('ucqv_admin_scroll', String(window.scrollY || 0));
+    const activeCard = getActiveModalCard();
+    if (activeCard) {
+      sessionStorage.setItem('ucqv_admin_modal_scroll', String(activeCard.scrollTop || 0));
+    }
     if (hasAnyUnsavedChanges()) {
       e.preventDefault();
       e.returnValue = '';
@@ -2974,6 +3071,8 @@ async function init() {
     if (savedScroll > 0) {
       window.requestAnimationFrame(() => window.scrollTo(0, savedScroll));
     }
+    // Reabrir exactamente la misma ventana (ej. Editar producto) si estaba abierta al recargar
+    restoreOpenModalAfterReload();
   } catch (err) {
     showToast(`No se pudo conectar al servidor privado: ${err.message}`);
   }

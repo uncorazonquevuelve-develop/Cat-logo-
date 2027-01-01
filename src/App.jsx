@@ -57,8 +57,51 @@ export function App() {
   const [orderDrawerDirty, setOrderDrawerDirty] = useState(false);
   const [inquiryFormDirty, setInquiryFormDirty] = useState(false);
   const scrollRestoredRef = useRef(false);
+  const modalRestoredRef = useRef(false);
 
   const hasUnsavedWork = productModalDirty || orderDrawerDirty || inquiryFormDirty;
+
+  // Restaurar ventana abierta (producto o Mi pedido) si se recargó la página estando ahí
+  useEffect(() => {
+    if (loading || modalRestoredRef.current) return;
+    modalRestoredRef.current = true;
+    try {
+      const raw = window.sessionStorage.getItem('ucqv_public_open_modal');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved?.type === 'product' && saved.id) {
+        const match = products.find((p) => p.id === saved.id);
+        if (match) setSelectedProduct(match);
+      } else if (saved?.type === 'order') {
+        setOrderInitialStep(saved.step || 'review');
+        setIsOrderOpen(true);
+      }
+    } catch {
+      // Ignorar si sessionStorage está restringido
+    }
+  }, [loading, products]);
+
+  // Guardar ventana abierta en sessionStorage
+  useEffect(() => {
+    if (!modalRestoredRef.current) return;
+    try {
+      if (selectedProduct) {
+        window.sessionStorage.setItem(
+          'ucqv_public_open_modal',
+          JSON.stringify({ type: 'product', id: selectedProduct.id })
+        );
+      } else if (isOrderOpen) {
+        window.sessionStorage.setItem(
+          'ucqv_public_open_modal',
+          JSON.stringify({ type: 'order', step: orderInitialStep })
+        );
+      } else {
+        window.sessionStorage.removeItem('ucqv_public_open_modal');
+      }
+    } catch {
+      // Ignorar
+    }
+  }, [selectedProduct, isOrderOpen, orderInitialStep]);
 
   // Recordar posición de navegación al recargar (quedarse exactamente donde estábamos)
   useEffect(() => {
