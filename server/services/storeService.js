@@ -382,6 +382,14 @@ export function createOrUpdateOrder({
             madeToOrder: Boolean(item.customSelection.madeToOrder),
             beadColor: String(item.customSelection.beadColor || '').trim(),
             wristSize: String(item.customSelection.wristSize || '').trim(),
+            fields: Array.isArray(item.customSelection.fields)
+              ? item.customSelection.fields
+                  .map((f) => ({
+                    label: String(f?.label || '').trim(),
+                    value: String(f?.value || '').trim(),
+                  }))
+                  .filter((f) => f.label && f.value)
+              : [],
             referenceLabel: String(item.customSelection.referenceLabel || '').trim(),
             referenceImage: String(item.customSelection.referenceImage || '').trim(),
             notes: String(item.customSelection.notes || '').trim(),
@@ -747,13 +755,50 @@ export function upsertProduct(productInput, existingId = null) {
     ? Math.min(...normalizedVariants.map((v) => v.price))
     : priceNum;
   const isCustomEnabled = Boolean(productInput.customizable);
+  const validFieldTypes = new Set(['text', 'choice', 'wrist_size', 'checkbox']);
+  const normalizedCustomFields =
+    isCustomEnabled && Array.isArray(productInput.customFields)
+      ? productInput.customFields
+          .map((f, idx) => {
+            if (!f || !String(f.label || '').trim()) return null;
+            const rawType = String(f.type || 'text').trim();
+            const type = validFieldTypes.has(rawType) ? rawType : 'text';
+            const options = Array.isArray(f.options)
+              ? f.options.map((o) => String(o || '').trim()).filter(Boolean)
+              : typeof f.options === 'string'
+                ? f.options
+                    .split(',')
+                    .map((o) => o.trim())
+                    .filter(Boolean)
+                : [];
+            return {
+              id: String(f.id || `cf-${idx + 1}-${Date.now().toString(36)}`),
+              label: String(f.label).trim(),
+              type,
+              required: Boolean(f.required),
+              placeholder: String(f.placeholder || '').trim(),
+              options,
+            };
+          })
+          .filter(Boolean)
+      : [];
+
+  const hasExplicitCustomFields = Array.isArray(productInput.customFields);
   const customRequireBeadColor = isCustomEnabled
-    ? productInput.customRequireBeadColor !== undefined
-      ? Boolean(productInput.customRequireBeadColor)
-      : true
+    ? hasExplicitCustomFields
+      ? normalizedCustomFields.some((f) =>
+          /cuenta|color/i.test(f.label)
+        )
+      : productInput.customRequireBeadColor !== undefined
+        ? Boolean(productInput.customRequireBeadColor)
+        : true
     : false;
   const customRequireWristSize = isCustomEnabled
-    ? Boolean(productInput.customRequireWristSize)
+    ? hasExplicitCustomFields
+      ? normalizedCustomFields.some(
+          (f) => f.type === 'wrist_size' || /canilla|muneca|muñeca/i.test(f.label)
+        )
+      : Boolean(productInput.customRequireWristSize)
     : false;
 
   const computedAvailabilityLabel = (() => {
@@ -786,6 +831,7 @@ export function upsertProduct(productInput, existingId = null) {
     includesPouch: Boolean(productInput.includesPouch),
     pouchNote: String(productInput.pouchNote || '').trim(),
     customizable: isCustomEnabled,
+    customFields: normalizedCustomFields,
     customRequireBeadColor,
     customRequireWristSize,
     customizationOptions: String(productInput.customizationOptions || '').trim(),

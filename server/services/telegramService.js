@@ -246,8 +246,14 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
       } else {
         const parts = [];
         if (cs.madeToOrder) parts.push('Sobre pedido');
-        if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
-        if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+        if (Array.isArray(cs.fields) && cs.fields.length > 0) {
+          for (const f of cs.fields) {
+            if (f.label && f.value) parts.push(`${f.label}: ${f.value}`);
+          }
+        } else {
+          if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
+          if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+        }
         if (cs.referenceLabel) parts.push(`Ref.: ${cs.referenceLabel}`);
         if (cs.notes) parts.push(cs.notes);
         if (parts.length > 0) extras.push(`Personalizado (${parts.join(' · ')})`);

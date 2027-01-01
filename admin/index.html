@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./admin.css?v=20270101d" />
+    <link rel="stylesheet" href="./admin.css?v=20270101e" />
   </head>
   <body>
     <!-- Pantalla de PIN opcional (solo si se configuró ADMIN_PASSWORD en .env) -->
@@ -939,21 +939,26 @@
 
           <!-- Imágenes y opciones de personalización (solo visible si Acepta personalización está activo) -->
           <div id="prod-custom-gallery-box" class="manual-box hidden">
-            <div class="checkbox-grid" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
-              <label class="checkbox-row">
-                <input id="prod-custom-bead-color" type="checkbox" checked />
-                <span>Permitir elegir color de las cuentas al personalizar</span>
-              </label>
-              <label class="checkbox-row">
-                <input id="prod-custom-wrist-size" type="checkbox" />
-                <span>Pedir obligatoriamente medida aprox. de la canilla</span>
-              </label>
+            <div style="margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);">
+              <p class="order-card__section-title" style="margin:0 0 4px;">¿Qué se puede personalizar en esta pieza?</p>
+              <span class="muted small">Agrega solo las opciones que aplican a este producto (ej. solo broche, color de cuentas, dije, medida de canilla, inicial...).</span>
+
+              <div class="custom-presets-bar" style="margin-top: 10px;">
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="bead_color">+ Color de cuentas</button>
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="wrist_size">+ Medida de canilla</button>
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="clasp">+ Broche</button>
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="charm">+ Dije / Medalla</button>
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="initial">+ Inicial / Nombre</button>
+                <button type="button" class="btn btn--outline btn--sm js-add-custom-preset" data-preset="other">+ Otro campo</button>
+              </div>
+
+              <div id="prod-custom-fields-editor" class="custom-fields-editor"></div>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
                 <p class="order-card__section-title" style="margin:0;">Fotos de opciones / diseños personalizables</p>
-                <span class="muted small">Sube fotos de colores de cuentas, medallas o diseños. Si alguna foto <strong>sí la tienes en stock</strong>, márcala para que puedan pedirla tal cual está.</span>
+                <span class="muted small">Sube fotos de colores de cuentas, broches, dijes o diseños. Si alguna foto <strong>sí la tienes en stock</strong>, márcala para que puedan pedirla tal cual está.</span>
               </div>
               <label class="btn btn--outline btn--sm">
                 + Subir opciones
@@ -999,6 +1004,6 @@
       </div>
     </div>
 
-    <script src="./admin.js?v=20270101d"></script>
+    <script src="./admin.js?v=20270101e"></script>
   </body>
 </html>

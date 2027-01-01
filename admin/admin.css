@@ -1538,3 +1538,47 @@ body {
   background: rgba(220, 200, 197, 0.34);
   border-color: var(--rose-deep);
 }
+
+/* ---------- Editor de campos de personalización por producto ---------- */
+
+.custom-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.custom-fields-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.custom-field-row {
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-field-row__top {
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .custom-field-row__top {
+    grid-template-columns: 1fr;
+  }
+}
+
+.custom-field-row__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}

@@ -72,6 +72,14 @@ export function useOrder() {
             madeToOrder: Boolean(options.customSelection.madeToOrder),
             beadColor: String(options.customSelection.beadColor || '').trim(),
             wristSize: String(options.customSelection.wristSize || '').trim(),
+            fields: Array.isArray(options.customSelection.fields)
+              ? options.customSelection.fields
+                  .map((f) => ({
+                    label: String(f?.label || '').trim(),
+                    value: String(f?.value || '').trim(),
+                  }))
+                  .filter((f) => f.label && f.value)
+              : [],
             referenceLabel: String(options.customSelection.referenceLabel || '').trim(),
             referenceImage: String(options.customSelection.referenceImage || '').trim(),
             notes: String(options.customSelection.notes || '').trim(),
@@ -97,8 +105,11 @@ export function useOrder() {
     const keyParts = [product.id];
     if (variantChoice) keyParts.push(`var__${variantChoice.id || variantChoice.name}`);
     if (customSelection) {
+      const fieldsSig = (customSelection.fields || [])
+        .map((f) => `${f.label}=${f.value}`)
+        .join('|');
       keyParts.push(
-        `custom__${customSelection.mode}__${customSelection.referenceLabel}__${customSelection.beadColor}__${customSelection.wristSize}__${customSelection.notes}`.toLowerCase()
+        `custom__${customSelection.mode}__${customSelection.referenceLabel}__${fieldsSig}__${customSelection.beadColor}__${customSelection.wristSize}__${customSelection.notes}`.toLowerCase()
       );
     }
     if (pouchChoice) keyParts.push(`pouch__${pouchChoice.id || pouchChoice.name}`);

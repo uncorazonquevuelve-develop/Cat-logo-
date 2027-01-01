@@ -41,6 +41,7 @@ const state = {
   aboutImage: '',
   draftProductImages: [],
   draftCustomImages: [],
+  draftCustomFields: [],
   draftVariants: [],
   bulkQueue: [],
   manualOrderItems: [],
@@ -187,6 +188,18 @@ function restoreOpenModalAfterReload() {
   }
 }
 
+function focusModalCard(modalId) {
+  const card = document.querySelector(`#${modalId} .modal-card`);
+  if (card) {
+    card.setAttribute('tabindex', '-1');
+    try {
+      card.focus({ preventScroll: true });
+    } catch {
+      card.focus();
+    }
+  }
+}
+
 function getProductModalSnapshot() {
   return JSON.stringify({
     id: document.getElementById('prod-id')?.value || '',
@@ -206,8 +219,7 @@ function getProductModalSnapshot() {
     includesPouch: Boolean(document.getElementById('prod-includes-pouch')?.checked),
     pouchNote: document.getElementById('prod-pouch-note')?.value || '',
     customizable: Boolean(document.getElementById('prod-customizable')?.checked),
-    customBeadColor: Boolean(document.getElementById('prod-custom-bead-color')?.checked),
-    customWristSize: Boolean(document.getElementById('prod-custom-wrist-size')?.checked),
+    customFields: state.draftCustomFields,
     hidden: Boolean(document.getElementById('prod-hidden')?.checked),
     images: state.draftProductImages,
     customImages: state.draftCustomImages,
@@ -244,7 +256,7 @@ function getManualOrderSnapshot() {
     prodDate: document.getElementById('mo-prod-date')?.value || '',
     deliveryDate: document.getElementById('mo-delivery-date')?.value || '',
     deliveryTime: document.getElementById('mo-delivery-time')?.value || '',
-    custom: document.getElementById('mo-custom')?.value || '',
+    custom: document.getElementById('mo-customization')?.value || '',
     notes: document.getElementById('mo-notes')?.value || '',
     ownerNotes: document.getElementById('mo-owner-notes')?.value || '',
   });
@@ -637,8 +649,14 @@ function formatAdminCustomSelection(cs) {
   }
   const parts = [];
   if (cs.madeToOrder) parts.push('Sobre pedido');
-  if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
-  if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+  if (Array.isArray(cs.fields) && cs.fields.length > 0) {
+    for (const f of cs.fields) {
+      if (f?.label && f?.value) parts.push(`${f.label}: ${f.value}`);
+    }
+  } else {
+    if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
+    if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+  }
   if (cs.referenceLabel) parts.push(`Ref.: ${cs.referenceLabel}`);
   if (cs.notes) parts.push(cs.notes);
   return parts.length > 0 ? `Personalizado · ${parts.join(' · ')}` : '';
@@ -1204,6 +1222,7 @@ function openManualOrderModal(prefillDeliveryDate = '') {
 
   renderManualOrderItems();
   document.getElementById('manual-order-modal').classList.remove('hidden');
+  focusModalCard('manual-order-modal');
   state.modalSnapshots.manualOrder = getManualOrderSnapshot();
   saveOpenModalState({ type: 'manualOrder', prefillDeliveryDate: prefillDeliveryDate || '' });
 }
@@ -1507,11 +1526,131 @@ function renderVariantsEditor() {
     .join('');
 }
 
+const CUSTOM_FIELD_PRESETS = {
+  bead_color: {
+    label: 'Color de las cuentas',
+    type: 'text',
+    required: true,
+    placeholder: 'Ej. Azul cielo con perla, verde salvia, rosa palo...',
+    options: [],
+  },
+  wrist_size: {
+    label: 'Medida aproximada de tu canilla',
+    type: 'wrist_size',
+    required: true,
+    placeholder: 'Ej. 15.5 cm, muñeca delgada ~15 cm',
+    options: [],
+  },
+  clasp: {
+    label: '¿Lleva broche?',
+    type: 'choice',
+    required: true,
+    placeholder: '',
+    options: ['Con broche', 'Sin broche'],
+  },
+  charm: {
+    label: 'Dije o medalla',
+    type: 'choice',
+    required: false,
+    placeholder: 'Ej. San Benito, Milagrosa, Cruz...',
+    options: ['Medalla de San Benito', 'Medalla Milagrosa', 'Cruz', 'Sin dije'],
+  },
+  initial: {
+    label: 'Inicial o nombre',
+    type: 'text',
+    required: false,
+    placeholder: 'Ej. Inicial M, nombre María...',
+    options: [],
+  },
+  other: {
+    label: '',
+    type: 'text',
+    required: false,
+    placeholder: 'Indica tu preferencia...',
+    options: [],
+  },
+};
+
+function renderCustomFieldsEditor() {
+  const wrap = document.getElementById('prod-custom-fields-editor');
+  if (!wrap) return;
+  if (state.draftCustomFields.length === 0) {
+    wrap.innerHTML = `<p class="muted small" style="margin:0;">Aún no agregas opciones específicas. Toca los botones de arriba (ej. <strong>+ Broche</strong>, <strong>+ Color de cuentas</strong>, <strong>+ Medida de canilla</strong>, <strong>+ Dije</strong>) para definir exactamente qué se personaliza en esta pieza.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = state.draftCustomFields
+    .map((f, idx) => {
+      const optsStr = Array.isArray(f.options) ? f.options.join(', ') : String(f.options || '');
+      return `
+        <div class="custom-field-row" data-cf-index="${idx}">
+          <div class="custom-field-row__top">
+            <label class="field">
+              <span>Qué se personaliza *</span>
+              <input
+                type="text"
+                class="input js-cf-label"
+                data-cf-index="${idx}"
+                placeholder="Ej. Color de cuentas, ¿Lleva broche?, Dije..."
+                value="${escapeHtml(f.label || '')}"
+              />
+            </label>
+            <label class="field">
+              <span>Tipo de respuesta</span>
+              <select class="input js-cf-type" data-cf-index="${idx}">
+                <option value="text" ${f.type === 'text' ? 'selected' : ''}>Texto libre</option>
+                <option value="choice" ${f.type === 'choice' ? 'selected' : ''}>Opciones a elegir</option>
+                <option value="wrist_size" ${f.type === 'wrist_size' ? 'selected' : ''}>Medida de canilla</option>
+                <option value="checkbox" ${f.type === 'checkbox' ? 'selected' : ''}>Sí / No (casilla)</option>
+              </select>
+            </label>
+          </div>
+          ${
+            f.type === 'choice'
+              ? `<label class="field">
+                  <span>Opciones separadas por coma (la clienta elige una)</span>
+                  <input
+                    type="text"
+                    class="input js-cf-options"
+                    data-cf-index="${idx}"
+                    placeholder="Ej. Con broche, Sin broche"
+                    value="${escapeHtml(optsStr)}"
+                  />
+                </label>`
+              : f.type === 'text'
+                ? `<label class="field">
+                    <span>Ejemplo / guía dentro del campo (opcional)</span>
+                    <input
+                      type="text"
+                      class="input js-cf-placeholder"
+                      data-cf-index="${idx}"
+                      placeholder="Ej. Azul cielo, perla, dorado..."
+                      value="${escapeHtml(f.placeholder || '')}"
+                    />
+                  </label>`
+                : ''
+          }
+          <div class="custom-field-row__foot">
+            <label class="checkbox-row" style="font-size:0.78rem;">
+              <input type="checkbox" class="js-cf-required" data-cf-index="${idx}" ${f.required ? 'checked' : ''} />
+              <span>Obligatorio para pedir personalizado</span>
+            </label>
+            <button type="button" class="link-btn js-cf-remove" data-cf-index="${idx}" style="font-size:0.74rem; color:var(--rose-deep);">
+              Quitar opción
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 function renderCustomGalleryEditor() {
   const box = document.getElementById('prod-custom-gallery-box');
   const isCustom = document.getElementById('prod-customizable').checked;
   box.classList.toggle('hidden', !isCustom);
   if (!isCustom) return;
+  renderCustomFieldsEditor();
 
   const wrap = document.getElementById('prod-custom-gallery-editor');
   if (state.draftCustomImages.length === 0) {
@@ -1596,13 +1735,6 @@ function openProductModal(product = null) {
   document.getElementById('prod-includes-pouch').checked = Boolean(product?.includesPouch);
   document.getElementById('prod-pouch-note').value = product?.pouchNote || '';
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
-  document.getElementById('prod-custom-bead-color').checked =
-    product && product.customRequireBeadColor !== undefined
-      ? Boolean(product.customRequireBeadColor)
-      : true;
-  document.getElementById('prod-custom-wrist-size').checked = Boolean(
-    product?.customRequireWristSize
-  );
   document.getElementById('prod-hidden').checked = Boolean(product?.hiddenFromCatalog);
 
   if (product) {
@@ -1624,6 +1756,32 @@ function openProductModal(product = null) {
               }
         )
       : [];
+    if (Array.isArray(product.customFields) && product.customFields.length > 0) {
+      state.draftCustomFields = product.customFields.map((f, idx) => ({
+        id: f.id || `cf-${idx + 1}`,
+        label: f.label || '',
+        type: f.type || 'text',
+        required: Boolean(f.required),
+        placeholder: f.placeholder || '',
+        options: Array.isArray(f.options) ? [...f.options] : [],
+      }));
+    } else if (product.customizable) {
+      state.draftCustomFields = [];
+      if (product.customRequireBeadColor !== false) {
+        state.draftCustomFields.push({
+          id: 'cf-legacy-bead',
+          ...CUSTOM_FIELD_PRESETS.bead_color,
+        });
+      }
+      if (product.customRequireWristSize) {
+        state.draftCustomFields.push({
+          id: 'cf-legacy-wrist',
+          ...CUSTOM_FIELD_PRESETS.wrist_size,
+        });
+      }
+    } else {
+      state.draftCustomFields = [];
+    }
     state.draftVariants = Array.isArray(product.variants)
       ? product.variants.map((v) => ({
           id: v.id || '',
@@ -1637,6 +1795,7 @@ function openProductModal(product = null) {
   } else {
     state.draftProductImages = [];
     state.draftCustomImages = [];
+    state.draftCustomFields = [];
     state.draftVariants = [];
   }
 
@@ -1649,6 +1808,7 @@ function openProductModal(product = null) {
   const deleteBtn = document.getElementById('delete-product-btn');
   deleteBtn.classList.toggle('hidden', isNew);
   modal.classList.remove('hidden');
+  focusModalCard('product-modal');
   state.modalSnapshots.product = getProductModalSnapshot();
   saveOpenModalState({ type: 'product', id: product?.id || '__new__' });
 }
@@ -1723,6 +1883,7 @@ function openBulkUploadModal() {
   document.getElementById('bulk-progress').classList.add('hidden');
   renderBulkPreviewGrid();
   document.getElementById('bulk-upload-modal').classList.remove('hidden');
+  focusModalCard('bulk-upload-modal');
   saveOpenModalState({ type: 'bulk' });
 }
 
@@ -1932,6 +2093,7 @@ function openEventModal(ev = null) {
     ev?.image || '/assets/brand/ucqv-monogram-dark.png';
   document.getElementById('delete-event-btn').classList.toggle('hidden', isNew);
   document.getElementById('event-modal').classList.remove('hidden');
+  focusModalCard('event-modal');
   state.modalSnapshots.event = getEventModalSnapshot();
   saveOpenModalState({ type: 'event', id: ev?.id || '__new__' });
 }
@@ -2034,7 +2196,83 @@ async function switchTab(tabName, { force = false } = {}) {
   });
 }
 
+let isHandlingEscape = false;
+
 function bindEvents() {
+  // Tecla Escape registrada PRIMERO en fase de captura para garantizar cierre de popups en todo momento
+  window.addEventListener(
+    'keydown',
+    async (e) => {
+      const isEsc =
+        e.key === 'Escape' ||
+        e.key === 'Esc' ||
+        e.code === 'Escape' ||
+        e.keyCode === 27;
+      if (!isEsc || isHandlingEscape) return;
+
+      isHandlingEscape = true;
+      try {
+        if (isModalOpen('unsaved-confirm-modal')) {
+          e.preventDefault();
+          e.stopPropagation();
+          resolveConfirmModal(false);
+          return;
+        }
+        if (isModalOpen('product-modal')) {
+          e.preventDefault();
+          e.stopPropagation();
+          await requestCloseProductModal();
+          return;
+        }
+        if (isModalOpen('bulk-upload-modal')) {
+          e.preventDefault();
+          e.stopPropagation();
+          await requestCloseBulkUploadModal();
+          return;
+        }
+        if (isModalOpen('event-modal')) {
+          e.preventDefault();
+          e.stopPropagation();
+          await requestCloseEventModal();
+          return;
+        }
+        if (isModalOpen('manual-order-modal')) {
+          e.preventDefault();
+          e.stopPropagation();
+          await requestCloseManualOrderModal();
+          return;
+        }
+
+        if (state.dirtySections.has(state.tab)) {
+          e.preventDefault();
+          const ok = await askConfirmModal({
+            eyebrow: 'Cambios pendientes',
+            title: '¿Descartar cambios sin guardar?',
+            message: `Tienes cambios pendientes en "${TAB_TITLES[state.tab] || 'esta sección'}". ¿Deseas descartarlos y volver a los datos guardados?`,
+            confirmLabel: 'Descartar cambios',
+            cancelLabel: 'Seguir editando',
+          });
+          if (ok) {
+            state.dirtySections.delete(state.tab);
+            if (state.tab === 'site') renderSiteEditor();
+            if (state.tab === 'telegram') renderTelegram();
+            if (state.tab === 'products') renderProducts();
+            if (state.tab === 'orders') renderOrders();
+            if (state.tab === 'inquiries') renderInquiries();
+            showToast('Cambios descartados');
+          }
+        } else if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+      } catch (err) {
+        console.error('[UCQV Esc]', err);
+      } finally {
+        isHandlingEscape = false;
+      }
+    },
+    true
+  );
+
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -2560,14 +2798,74 @@ function bindEvents() {
   document.getElementById('prod-allow-made-to-order').addEventListener('change', renderMadeToOrderBox);
   document.getElementById('prod-customizable').addEventListener('change', () => {
     const isCustom = document.getElementById('prod-customizable').checked;
-    if (isCustom) {
-      // Sugerir medida de canilla automáticamente si el producto pertenece a canilla/pulsera
+    if (isCustom && state.draftCustomFields.length === 0) {
       const cat = String(document.getElementById('prod-category').value || '').toLowerCase();
+      state.draftCustomFields.push({
+        id: `cf-${Date.now().toString(36)}-1`,
+        ...CUSTOM_FIELD_PRESETS.bead_color,
+      });
       if (cat.includes('canilla') || cat.includes('pulsera')) {
-        document.getElementById('prod-custom-wrist-size').checked = true;
+        state.draftCustomFields.push({
+          id: `cf-${Date.now().toString(36)}-2`,
+          ...CUSTOM_FIELD_PRESETS.wrist_size,
+        });
       }
     }
     renderCustomGalleryEditor();
+  });
+
+  // Botones rápidos para agregar opciones personalizables específicas a cada pieza
+  document.querySelectorAll('.js-add-custom-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.preset;
+      const preset = CUSTOM_FIELD_PRESETS[key] || CUSTOM_FIELD_PRESETS.other;
+      state.draftCustomFields.push({
+        id: `cf-${Date.now().toString(36)}-${state.draftCustomFields.length + 1}`,
+        label: preset.label,
+        type: preset.type,
+        required: preset.required,
+        placeholder: preset.placeholder,
+        options: Array.isArray(preset.options) ? [...preset.options] : [],
+      });
+      renderCustomFieldsEditor();
+    });
+  });
+
+  document.getElementById('prod-custom-fields-editor').addEventListener('input', (e) => {
+    const idx = Number(e.target.dataset.cfIndex);
+    if (!Number.isFinite(idx) || !state.draftCustomFields[idx]) return;
+    if (e.target.classList.contains('js-cf-label')) {
+      state.draftCustomFields[idx].label = e.target.value;
+    } else if (e.target.classList.contains('js-cf-placeholder')) {
+      state.draftCustomFields[idx].placeholder = e.target.value;
+    } else if (e.target.classList.contains('js-cf-options')) {
+      state.draftCustomFields[idx].options = e.target.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+  });
+
+  document.getElementById('prod-custom-fields-editor').addEventListener('change', (e) => {
+    const idx = Number(e.target.dataset.cfIndex);
+    if (!Number.isFinite(idx) || !state.draftCustomFields[idx]) return;
+    if (e.target.classList.contains('js-cf-type')) {
+      state.draftCustomFields[idx].type = e.target.value;
+      if (e.target.value === 'choice' && (!state.draftCustomFields[idx].options || state.draftCustomFields[idx].options.length === 0)) {
+        state.draftCustomFields[idx].options = ['Opción 1', 'Opción 2'];
+      }
+      renderCustomFieldsEditor();
+    } else if (e.target.classList.contains('js-cf-required')) {
+      state.draftCustomFields[idx].required = e.target.checked;
+    }
+  });
+
+  document.getElementById('prod-custom-fields-editor').addEventListener('click', (e) => {
+    if (e.target.classList.contains('js-cf-remove')) {
+      const idx = Number(e.target.dataset.cfIndex);
+      state.draftCustomFields.splice(idx, 1);
+      renderCustomFieldsEditor();
+    }
   });
 
   document.getElementById('prod-file-input').addEventListener('change', async (e) => {
@@ -2699,12 +2997,20 @@ function bindEvents() {
       includesPouch: document.getElementById('prod-includes-pouch').checked,
       pouchNote: document.getElementById('prod-pouch-note').value.trim(),
       customizable: isCustomizable,
-      customRequireBeadColor: isCustomizable
-        ? document.getElementById('prod-custom-bead-color').checked
-        : false,
-      customRequireWristSize: isCustomizable
-        ? document.getElementById('prod-custom-wrist-size').checked
-        : false,
+      customFields: isCustomizable
+        ? state.draftCustomFields
+            .map((f) => ({
+              id: f.id,
+              label: String(f.label || '').trim(),
+              type: f.type || 'text',
+              required: Boolean(f.required),
+              placeholder: String(f.placeholder || '').trim(),
+              options: Array.isArray(f.options)
+                ? f.options.map((o) => String(o || '').trim()).filter(Boolean)
+                : [],
+            }))
+            .filter((f) => f.label)
+        : [],
       hiddenFromCatalog: document.getElementById('prod-hidden').checked,
       isExample: false,
       image: images[0],
@@ -3064,69 +3370,6 @@ function bindEvents() {
   document.getElementById('products-category-filter').addEventListener('change', (e) => {
     sessionStorage.setItem('ucqv_admin_prod_cat', e.target.value || 'todos');
   });
-
-  // Tecla Escape global (fase de captura): funciona incluso dentro de inputs/selects
-  window.addEventListener(
-    'keydown',
-    async (e) => {
-      if (e.key !== 'Escape') return;
-
-      if (isModalOpen('unsaved-confirm-modal')) {
-        e.preventDefault();
-        e.stopPropagation();
-        resolveConfirmModal(false);
-        return;
-      }
-      if (isModalOpen('product-modal')) {
-        e.preventDefault();
-        e.stopPropagation();
-        await requestCloseProductModal();
-        return;
-      }
-      if (isModalOpen('bulk-upload-modal')) {
-        e.preventDefault();
-        e.stopPropagation();
-        await requestCloseBulkUploadModal();
-        return;
-      }
-      if (isModalOpen('event-modal')) {
-        e.preventDefault();
-        e.stopPropagation();
-        await requestCloseEventModal();
-        return;
-      }
-      if (isModalOpen('manual-order-modal')) {
-        e.preventDefault();
-        e.stopPropagation();
-        await requestCloseManualOrderModal();
-        return;
-      }
-
-      // Si está navegando en una pestaña con ediciones sin guardar, preguntar si desea descartarlas
-      if (state.dirtySections.has(state.tab)) {
-        e.preventDefault();
-        const ok = await askConfirmModal({
-          eyebrow: 'Cambios pendientes',
-          title: '¿Descartar cambios sin guardar?',
-          message: `Tienes cambios pendientes en "${TAB_TITLES[state.tab] || 'esta sección'}". ¿Deseas descartarlos y volver a los datos guardados?`,
-          confirmLabel: 'Descartar cambios',
-          cancelLabel: 'Seguir editando',
-        });
-        if (ok) {
-          state.dirtySections.delete(state.tab);
-          if (state.tab === 'site') renderSiteEditor();
-          if (state.tab === 'telegram') renderTelegram();
-          if (state.tab === 'products') renderProducts();
-          if (state.tab === 'orders') renderOrders();
-          if (state.tab === 'inquiries') renderInquiries();
-          showToast('Cambios descartados');
-        }
-      } else if (document.activeElement && typeof document.activeElement.blur === 'function') {
-        document.activeElement.blur();
-      }
-    },
-    true
-  );
 
   // Guardar posición de scroll y proteger recarga si hay cambios sin guardar
   let scrollSaveTimer = null;

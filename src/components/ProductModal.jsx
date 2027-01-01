@@ -3,6 +3,7 @@ import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
+import { getEffectiveCustomFields } from '../utils/customSelection';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const WRIST_SIZE_PRESETS = ['14 cm', '15 cm', '16 cm', '17 cm', '18 cm', '19 cm'];
@@ -25,11 +26,10 @@ export function ProductModal({
   const [selectedPouchId, setSelectedPouchId] = useState('');
   const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
 
-  // Estado de personalización y selección de diseños en stock
+  // Estado de personalización dinámica por pieza y diseños en stock
   const [orderMode, setOrderMode] = useState('in_stock'); // 'in_stock' | 'custom'
   const [selectedInStockPhotoUrl, setSelectedInStockPhotoUrl] = useState('__base__');
-  const [beadColor, setBeadColor] = useState('');
-  const [wristSize, setWristSize] = useState('');
+  const [customValues, setCustomValues] = useState({});
   const [customNotes, setCustomNotes] = useState('');
   const [referencePhoto, setReferencePhoto] = useState(null);
   const [customErrors, setCustomErrors] = useState({});
@@ -40,6 +40,11 @@ export function ProductModal({
   }, [product]);
 
   const hasVariants = variants.length > 0;
+
+  const customFields = useMemo(
+    () => getEffectiveCustomFields(product),
+    [product]
+  );
 
   const customizationImages = useMemo(() => {
     if (!product || !product.customizable) return [];
@@ -89,8 +94,7 @@ export function ProductModal({
     setConfirmCloseOpen(false);
     setWantsExtraPouch(false);
     setSelectedPouchId(pouchProducts[0]?.id || '');
-    setBeadColor('');
-    setWristSize('');
+    setCustomValues({});
     setCustomNotes('');
     setReferencePhoto(null);
     setCustomErrors({});
@@ -126,14 +130,17 @@ export function ProductModal({
     }
   }, [product, pouchProducts, variants, inStockCustomPhotos]);
 
+  const hasAnyCustomValue = useMemo(
+    () =>
+      Object.values(customValues).some((val) =>
+        typeof val === 'boolean' ? val : Boolean(String(val || '').trim())
+      ),
+    [customValues]
+  );
+
   const hasUnsavedChanges =
     Boolean(product) &&
-    Boolean(
-      beadColor.trim() ||
-        wristSize.trim() ||
-        customNotes.trim() ||
-        wantsExtraPouch
-    );
+    Boolean(hasAnyCustomValue || customNotes.trim() || wantsExtraPouch);
 
   useEffect(() => {
     if (onDirtyChange) onDirtyChange(hasUnsavedChanges);
@@ -199,11 +206,6 @@ export function ProductModal({
   const isCustomMode = canPersonalize && (orderMode === 'custom' || !canBuyInStock);
   const isMadeToOrderOnly = !canBuyInStock && canMadeToOrder;
 
-  const requireBeadColor =
-    Boolean(product.customizable) && product.customRequireBeadColor !== false;
-  const requireWristSize =
-    Boolean(product.customizable) && Boolean(product.customRequireWristSize);
-
   const chosenInStockPhoto =
     !isCustomMode && selectedInStockPhotoUrl !== '__base__'
       ? inStockCustomPhotos.find((c) => c.url === selectedInStockPhotoUrl) ||
@@ -245,6 +247,13 @@ export function ProductModal({
       : 0;
   const totalAddPrice = activeUnitPrice * selectedQty + extraPouchCost;
 
+  const setFieldValue = (fieldId, value) => {
+    setCustomValues((prev) => ({ ...prev, [fieldId]: value }));
+    if (customErrors[fieldId]) {
+      setCustomErrors((prev) => ({ ...prev, [fieldId]: '' }));
+    }
+  };
+
   const handleSelectVariant = (variant) => {
     setSelectedVariantId(variant.id);
     setSelectedQty(1);
@@ -271,25 +280,38 @@ export function ProductModal({
     setOrderMode('custom');
     setReferencePhoto(item);
     if (item.label) {
-      setBeadColor(item.label);
-      setCustomErrors((prev) => ({ ...prev, beadColor: '' }));
+      const targetField =
+        customFields.find((f) => f.type === 'text' && /cuenta|color/i.test(f.label)) ||
+        customFields.find((f) => f.type === 'text');
+      if (targetField) {
+        setFieldValue(targetField.id, item.label);
+      }
     }
   };
 
   const handleConfirmAdd = () => {
     if (!canOrderCurrent) return;
 
-    // Validar campos obligatorios de personalización
+    // Validar todos los campos obligatorios configurados para esta pieza
     if (isCustomMode) {
       const nextErrors = {};
-      if (requireBeadColor && !beadColor.trim()) {
-        nextErrors.beadColor =
-          'Indícanos el color o combinación de cuentas que te gustaría.';
+      for (const field of customFields) {
+        if (!field.required) continue;
+        const val = customValues[field.id];
+        if (field.type === 'checkbox') {
+          if (!val) {
+            nextErrors[field.id] = `Marca esta opción (${field.label}) para continuar.`;
+          }
+        } else if (!String(val || '').trim()) {
+          nextErrors[field.id] =
+            field.type === 'wrist_size'
+              ? 'Por favor indica una medida aproximada de tu canilla para elaborarlo a tu talla.'
+              : field.type === 'choice'
+                ? `Selecciona una opción para "${field.label}".`
+                : `Completa "${field.label}" para personalizar esta pieza.`;
+        }
       }
-      if (requireWristSize && !wristSize.trim()) {
-        nextErrors.wristSize =
-          'Por favor indica una medida aproximada de tu canilla para poder elaborarlo a tu talla.';
-      }
+
       if (Object.keys(nextErrors).length > 0) {
         setCustomErrors(nextErrors);
         return;
@@ -309,11 +331,34 @@ export function ProductModal({
     }
 
     if (isCustomMode) {
+      const filledFields = [];
+      let beadColorVal = '';
+      let wristSizeVal = '';
+
+      for (const field of customFields) {
+        const raw = customValues[field.id];
+        if (field.type === 'checkbox') {
+          if (raw) {
+            filledFields.push({ label: field.label, value: 'Sí' });
+          }
+        } else {
+          const textVal = String(raw || '').trim();
+          if (textVal) {
+            filledFields.push({ label: field.label, value: textVal });
+            if (field.type === 'wrist_size') wristSizeVal = textVal;
+            else if (!beadColorVal && /cuenta|color/i.test(field.label)) {
+              beadColorVal = textVal;
+            }
+          }
+        }
+      }
+
       addOptions.customSelection = {
         mode: 'custom',
         madeToOrder: !hasBaseStock || Boolean(product.allowMadeToOrder),
-        beadColor: beadColor.trim(),
-        wristSize: wristSize.trim(),
+        beadColor: beadColorVal,
+        wristSize: wristSizeVal,
+        fields: filledFields,
         referenceLabel: referencePhoto?.label || '',
         referenceImage: referencePhoto?.url || '',
         notes: customNotes.trim(),
@@ -324,6 +369,7 @@ export function ProductModal({
         madeToOrder: false,
         beadColor: '',
         wristSize: '',
+        fields: [],
         referenceLabel: chosenInStockPhoto.label || 'Diseño en stock',
         referenceImage: chosenInStockPhoto.url,
         notes: '',
@@ -334,6 +380,7 @@ export function ProductModal({
         madeToOrder: true,
         beadColor: '',
         wristSize: '',
+        fields: [],
         referenceLabel: '',
         referenceImage: '',
         notes: '',
@@ -540,7 +587,7 @@ export function ProductModal({
               </div>
             )}
 
-            {/* FLUJO DE PERSONALIZACIÓN Y DISEÑOS EN STOCK */}
+            {/* FLUJO DE PERSONALIZACIÓN DINÁMICA POR PIEZA Y DISEÑOS EN STOCK */}
             {canPersonalize && (
               <div className="product-modal__box product-modal__box--custom">
                 <strong>
@@ -549,7 +596,6 @@ export function ProductModal({
                     : 'Pedido personalizado · Sobre pedido'}
                 </strong>
 
-                {/* Pestañas En stock (tal cual) vs Personalizar mi pieza */}
                 {canBuyInStock && (
                   <div className="custom-mode-tabs" role="tablist" aria-label="Modalidad de pedido">
                     <button
@@ -683,21 +729,21 @@ export function ProductModal({
                     ) : (
                       <p className="custom-gallery__hint" style={{ margin: 0 }}>
                         Disponible para entrega inmediata tal como se muestra en las
-                        fotografías. Si prefieres elegir color de cuentas o pedirlo a tu
-                        medida, selecciona <strong>Personalizar mi pieza</strong>.
+                        fotografías. Si prefieres personalizar esta pieza, selecciona{' '}
+                        <strong>Personalizar mi pieza</strong>.
                       </p>
                     )}
                   </div>
                 )}
 
-                {/* MODO 2: PERSONALIZAR MI PIEZA (SOBRE PEDIDO O A MEDIDA) */}
+                {/* MODO 2: PERSONALIZAR MI PIEZA (CAMPOS CONFIGURADOS PARA ESTA PIEZA) */}
                 {isCustomMode && (
                   <div className="custom-mode-panel">
                     {(!hasBaseStock || product.madeToOrderNote) && (
                       <div className="preorder-banner">
                         <strong>Sobre pedido</strong> ·{' '}
                         {product.madeToOrderNote ||
-                          'Elaboramos esta pieza especialmente para ti con los tonos y medida que elijas.'}
+                          'Elaboramos esta pieza especialmente para ti con las opciones que elijas.'}
                       </div>
                     )}
 
@@ -765,100 +811,146 @@ export function ProductModal({
                       </div>
                     )}
 
-                    {/* Campo: Color de las cuentas */}
-                    {requireBeadColor && (
-                      <div className="custom-field">
-                        <label htmlFor="custom-bead-color" className="custom-field__label">
-                          Color de las cuentas <span className="custom-field__req">*</span>
-                        </label>
-                        <input
-                          id="custom-bead-color"
-                          type="text"
-                          className={`field__input ${
-                            customErrors.beadColor ? 'field__input--error' : ''
-                          }`}
-                          placeholder="Ej. Azul cielo con perla, verde salvia, rosa palo..."
-                          value={beadColor}
-                          onChange={(e) => {
-                            setBeadColor(e.target.value);
-                            if (customErrors.beadColor) {
-                              setCustomErrors((prev) => ({ ...prev, beadColor: '' }));
-                            }
-                          }}
-                        />
-                        {customErrors.beadColor && (
-                          <p className="field__error" role="alert">
-                            {customErrors.beadColor}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    {/* Render dinámico de los campos propios de esta pieza */}
+                    {customFields.map((field) => {
+                      const val = customValues[field.id] ?? '';
+                      const err = customErrors[field.id];
 
-                    {/* Campo OBLIGATORIO: Medida aproximada de la canilla */}
-                    {requireWristSize && (
-                      <div className="custom-field">
-                        <label htmlFor="custom-wrist-size" className="custom-field__label">
-                          Medida aproximada de tu canilla{' '}
-                          <span className="custom-field__req">*</span>
-                        </label>
-                        <div className="wrist-presets" role="group" aria-label="Medidas aproximadas sugeridas">
-                          {WRIST_SIZE_PRESETS.map((size) => (
-                            <button
-                              key={size}
-                              type="button"
-                              className={`wrist-preset-chip ${
-                                wristSize.trim().toLowerCase() === size.toLowerCase()
-                                  ? 'wrist-preset-chip--active'
-                                  : ''
-                              }`}
-                              onClick={() => {
-                                setWristSize(size);
-                                if (customErrors.wristSize) {
-                                  setCustomErrors((prev) => ({ ...prev, wristSize: '' }));
-                                }
-                              }}
-                            >
-                              {size}
-                            </button>
-                          ))}
+                      if (field.type === 'wrist_size') {
+                        return (
+                          <div key={field.id} className="custom-field">
+                            <label htmlFor={`cf-${field.id}`} className="custom-field__label">
+                              {field.label}{' '}
+                              {field.required && <span className="custom-field__req">*</span>}
+                            </label>
+                            <div className="wrist-presets" role="group" aria-label="Medidas aproximadas sugeridas">
+                              {WRIST_SIZE_PRESETS.map((size) => (
+                                <button
+                                  key={size}
+                                  type="button"
+                                  className={`wrist-preset-chip ${
+                                    String(val).trim().toLowerCase() === size.toLowerCase()
+                                      ? 'wrist-preset-chip--active'
+                                      : ''
+                                  }`}
+                                  onClick={() => setFieldValue(field.id, size)}
+                                >
+                                  {size}
+                                </button>
+                              ))}
+                            </div>
+                            <input
+                              id={`cf-${field.id}`}
+                              type="text"
+                              className={`field__input ${err ? 'field__input--error' : ''}`}
+                              placeholder={
+                                field.placeholder ||
+                                'O escribe tu medida aprox. (ej. 15.5 cm, muñeca delgada ~15 cm)'
+                              }
+                              value={val}
+                              onChange={(e) => setFieldValue(field.id, e.target.value)}
+                            />
+                            <p className="custom-field__hint">
+                              Mide tu muñeca con una cinta o listón y agrega aprox. 1 cm para
+                              mayor comodidad.
+                            </p>
+                            {err && (
+                              <p className="field__error" role="alert">
+                                {err}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (field.type === 'choice') {
+                        return (
+                          <div key={field.id} className="custom-field">
+                            <span className="custom-field__label">
+                              {field.label}{' '}
+                              {field.required && <span className="custom-field__req">*</span>}
+                            </span>
+                            <div className="wrist-presets" role="group" aria-label={field.label}>
+                              {(field.options || []).map((opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  className={`wrist-preset-chip ${
+                                    val === opt ? 'wrist-preset-chip--active' : ''
+                                  }`}
+                                  onClick={() =>
+                                    setFieldValue(field.id, val === opt && !field.required ? '' : opt)
+                                  }
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                            {err && (
+                              <p className="field__error" role="alert">
+                                {err}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (field.type === 'checkbox') {
+                        return (
+                          <div key={field.id} className="custom-field">
+                            <label className="pouch-addon-toggle">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(val)}
+                                onChange={(e) => setFieldValue(field.id, e.target.checked)}
+                              />
+                              <span>
+                                {field.label}{' '}
+                                {field.required && <span className="custom-field__req">*</span>}
+                              </span>
+                            </label>
+                            {err && (
+                              <p className="field__error" role="alert">
+                                {err}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div key={field.id} className="custom-field">
+                          <label htmlFor={`cf-${field.id}`} className="custom-field__label">
+                            {field.label}{' '}
+                            {field.required && <span className="custom-field__req">*</span>}
+                          </label>
+                          <input
+                            id={`cf-${field.id}`}
+                            type="text"
+                            className={`field__input ${err ? 'field__input--error' : ''}`}
+                            placeholder={field.placeholder || 'Escribe tu preferencia...'}
+                            value={val}
+                            onChange={(e) => setFieldValue(field.id, e.target.value)}
+                          />
+                          {err && (
+                            <p className="field__error" role="alert">
+                              {err}
+                            </p>
+                          )}
                         </div>
-                        <input
-                          id="custom-wrist-size"
-                          type="text"
-                          className={`field__input ${
-                            customErrors.wristSize ? 'field__input--error' : ''
-                          }`}
-                          placeholder="O escribe tu medida aprox. (ej. 15.5 cm, muñeca delgada ~15 cm)"
-                          value={wristSize}
-                          onChange={(e) => {
-                            setWristSize(e.target.value);
-                            if (customErrors.wristSize) {
-                              setCustomErrors((prev) => ({ ...prev, wristSize: '' }));
-                            }
-                          }}
-                        />
-                        <p className="custom-field__hint">
-                          Mide tu muñeca con una cinta o listón y agrega aprox. 1 cm para
-                          mayor comodidad.
-                        </p>
-                        {customErrors.wristSize && (
-                          <p className="field__error" role="alert">
-                            {customErrors.wristSize}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      );
+                    })}
 
                     {/* Detalle extra opcional */}
                     <div className="custom-field">
                       <label htmlFor="custom-extra-notes" className="custom-field__label">
-                        Otros detalles de personalización (opcional)
+                        Otros detalles o nota para esta pieza (opcional)
                       </label>
                       <input
                         id="custom-extra-notes"
                         type="text"
                         className="field__input"
-                        placeholder="Ej. Medalla de San Benito, inicial M, cruz dorada..."
+                        placeholder="Algún detalle especial o comentario adicional..."
                         value={customNotes}
                         onChange={(e) => setCustomNotes(e.target.value)}
                       />
@@ -1095,6 +1187,7 @@ export function ProductModal({
           </div>
         </div>
       )}
+
       <ConfirmDialog
         isOpen={confirmCloseOpen}
         eyebrow="Cambios pendientes"
