@@ -62,7 +62,27 @@ export function useOrder() {
           }
         : null;
 
-    if (!variantChoice && !product.available) return;
+    const customSelection =
+      options.customSelection && typeof options.customSelection === 'object'
+        ? {
+            mode:
+              options.customSelection.mode === 'in_stock_photo'
+                ? 'in_stock_photo'
+                : 'custom',
+            madeToOrder: Boolean(options.customSelection.madeToOrder),
+            beadColor: String(options.customSelection.beadColor || '').trim(),
+            wristSize: String(options.customSelection.wristSize || '').trim(),
+            referenceLabel: String(options.customSelection.referenceLabel || '').trim(),
+            referenceImage: String(options.customSelection.referenceImage || '').trim(),
+            notes: String(options.customSelection.notes || '').trim(),
+          }
+        : null;
+
+    const canAllow =
+      Boolean(product.available) ||
+      Boolean(variantChoice) ||
+      Boolean(customSelection);
+    if (!canAllow) return;
 
     const pouchChoice =
       options.pouchChoice && options.pouchChoice.name
@@ -76,6 +96,11 @@ export function useOrder() {
 
     const keyParts = [product.id];
     if (variantChoice) keyParts.push(`var__${variantChoice.id || variantChoice.name}`);
+    if (customSelection) {
+      keyParts.push(
+        `custom__${customSelection.mode}__${customSelection.referenceLabel}__${customSelection.beadColor}__${customSelection.wristSize}__${customSelection.notes}`.toLowerCase()
+      );
+    }
     if (pouchChoice) keyParts.push(`pouch__${pouchChoice.id || pouchChoice.name}`);
     const lineKey = keyParts.join('__');
 
@@ -85,6 +110,7 @@ export function useOrder() {
         : product.price;
 
     const coverImage =
+      customSelection?.referenceImage ||
       variantChoice?.image ||
       (Array.isArray(product.images) && product.images.length > 0
         ? product.images[0]
@@ -110,6 +136,7 @@ export function useOrder() {
           image: coverImage,
           quantity: quantityToAdd,
           variantChoice,
+          customSelection,
           pouchChoice,
         },
       ];
@@ -150,6 +177,7 @@ export function useOrder() {
         image: item.image,
         quantity: item.quantity,
         variantChoice: item.variantChoice || null,
+        customSelection: item.customSelection || null,
         pouchChoice: item.pouchChoice || null,
       }))
     );

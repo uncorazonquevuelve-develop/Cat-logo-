@@ -8,6 +8,7 @@ import {
   loadGeneratedOrders,
   trackOrderByFolio,
 } from '../services/orderService';
+import { formatCustomSelectionText } from '../utils/customSelection';
 import { BrandWave } from './BrandWave';
 import { OrderForm } from './OrderForm';
 import { OrderNote } from './OrderNote';
@@ -532,6 +533,12 @@ export function OrderDrawer({
                         {item.variantChoice?.name && (
                           <p className="order-item__variant">
                             Modelo: <strong>{item.variantChoice.name}</strong>
+                          </p>
+                        )}
+
+                        {item.customSelection && (
+                          <p className="order-item__custom">
+                            {formatCustomSelectionText(item.customSelection)}
                           </p>
                         )}
 

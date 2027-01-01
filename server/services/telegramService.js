@@ -92,6 +92,24 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
   for (const item of order.items || []) {
     const extras = [];
     if (item.variantChoice?.name) extras.push(`Modelo: ${item.variantChoice.name}`);
+    if (item.customSelection) {
+      const cs = item.customSelection;
+      if (cs.mode === 'in_stock_photo') {
+        extras.push(
+          cs.referenceLabel
+            ? `Diseño en stock tal cual: ${cs.referenceLabel}`
+            : 'Diseño en stock tal cual'
+        );
+      } else {
+        const parts = [];
+        if (cs.madeToOrder) parts.push('Sobre pedido');
+        if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
+        if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+        if (cs.referenceLabel) parts.push(`Ref.: ${cs.referenceLabel}`);
+        if (cs.notes) parts.push(cs.notes);
+        if (parts.length > 0) extras.push(`Personalizado (${parts.join(' · ')})`);
+      }
+    }
     if (item.pouchChoice?.name) extras.push(`Monedero incluido: ${item.pouchChoice.name}`);
     const suffix = extras.length > 0 ? ` (${extras.join(' · ')})` : '';
     lines.push(

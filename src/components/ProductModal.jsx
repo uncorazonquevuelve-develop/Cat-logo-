@@ -4,6 +4,8 @@ import { BRAND_CONFIG } from '../config/brand';
 import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
 
+const WRIST_SIZE_PRESETS = ['14 cm', '15 cm', '16 cm', '17 cm', '18 cm', '19 cm'];
+
 export function ProductModal({
   product,
   pouchProducts = [],
@@ -20,12 +22,49 @@ export function ProductModal({
   const [selectedPouchId, setSelectedPouchId] = useState('');
   const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
 
+  // Estado de personalización y selección de diseños en stock
+  const [orderMode, setOrderMode] = useState('in_stock'); // 'in_stock' | 'custom'
+  const [selectedInStockPhotoUrl, setSelectedInStockPhotoUrl] = useState('__base__');
+  const [beadColor, setBeadColor] = useState('');
+  const [wristSize, setWristSize] = useState('');
+  const [customNotes, setCustomNotes] = useState('');
+  const [referencePhoto, setReferencePhoto] = useState(null);
+  const [customErrors, setCustomErrors] = useState({});
+
   const variants = useMemo(() => {
     if (!product || !Array.isArray(product.variants)) return [];
     return product.variants.filter((v) => v && v.name);
   }, [product]);
 
   const hasVariants = variants.length > 0;
+
+  const customizationImages = useMemo(() => {
+    if (!product || !product.customizable) return [];
+    if (!Array.isArray(product.customizationImages)) return [];
+    return product.customizationImages
+      .map((entry) => {
+        if (typeof entry === 'string') {
+          return { url: entry, label: '', inStock: false, stock: 0 };
+        }
+        if (entry && entry.url) {
+          const stockNum = Math.max(0, Number.parseInt(entry.stock, 10) || 0);
+          const inStock = Boolean(entry.inStock) && stockNum > 0;
+          return {
+            url: entry.url,
+            label: entry.label || '',
+            inStock,
+            stock: inStock ? stockNum : 0,
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }, [product]);
+
+  const inStockCustomPhotos = useMemo(
+    () => customizationImages.filter((item) => item.inStock && item.stock > 0),
+    [customizationImages]
+  );
 
   const gallery = useMemo(() => {
     if (!product) return [];
@@ -36,22 +75,9 @@ export function ProductModal({
           ? [product.image]
           : [];
     const variantImgs = variants.map((v) => v.image).filter(Boolean);
-    return Array.from(new Set([...base, ...variantImgs]));
-  }, [product, variants]);
-
-  const customizationImages = useMemo(() => {
-    if (!product || !product.customizable) return [];
-    if (!Array.isArray(product.customizationImages)) return [];
-    return product.customizationImages
-      .map((entry) =>
-        typeof entry === 'string'
-          ? { url: entry, label: '' }
-          : entry && entry.url
-            ? { url: entry.url, label: entry.label || '' }
-            : null
-      )
-      .filter(Boolean);
-  }, [product]);
+    const inStockCustomUrls = inStockCustomPhotos.map((c) => c.url).filter(Boolean);
+    return Array.from(new Set([...base, ...variantImgs, ...inStockCustomUrls]));
+  }, [product, variants, inStockCustomPhotos]);
 
   useEffect(() => {
     setSelectedQty(1);
@@ -59,6 +85,11 @@ export function ProductModal({
     setZoomedCustomImage(null);
     setWantsExtraPouch(false);
     setSelectedPouchId(pouchProducts[0]?.id || '');
+    setBeadColor('');
+    setWristSize('');
+    setCustomNotes('');
+    setReferencePhoto(null);
+    setCustomErrors({});
 
     if (variants.length > 0) {
       const firstAvailable = variants.find(
@@ -68,7 +99,28 @@ export function ProductModal({
     } else {
       setSelectedVariantId('');
     }
-  }, [product, pouchProducts, variants]);
+
+    if (product) {
+      const hasBase =
+        variants.length > 0
+          ? variants.some((v) => v.available !== false && (Number(v.stock) || 0) > 0)
+          : (Number(product.stock) || 0) > 0;
+
+      if (hasBase) {
+        setOrderMode('in_stock');
+        setSelectedInStockPhotoUrl('__base__');
+      } else if (inStockCustomPhotos.length > 0) {
+        setOrderMode('in_stock');
+        setSelectedInStockPhotoUrl(inStockCustomPhotos[0].url);
+      } else if (product.customizable && product.allowMadeToOrder) {
+        setOrderMode('custom');
+        setSelectedInStockPhotoUrl('__base__');
+      } else {
+        setOrderMode('in_stock');
+        setSelectedInStockPhotoUrl('__base__');
+      }
+    }
+  }, [product, pouchProducts, variants, inStockCustomPhotos]);
 
   useEffect(() => {
     if (!product) return undefined;
@@ -101,15 +153,50 @@ export function ProductModal({
   const selectedVariantOut = selectedVariant
     ? selectedVariant.available === false || (Number(selectedVariant.stock) || 0) === 0
     : false;
-  const maxStock = hasVariants
-    ? Math.max(0, Number(selectedVariant?.stock) || 0)
-    : Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
+
+  const hasBaseStock = hasVariants
+    ? Boolean(selectedVariant) && !selectedVariantOut
+    : (Number(product.stock) || 0) > 0;
+
+  const canBuyInStock =
+    product.available !== false && (hasBaseStock || inStockCustomPhotos.length > 0);
+  const canMadeToOrder =
+    product.available !== false && Boolean(product.allowMadeToOrder);
+  const canPersonalize =
+    product.available !== false &&
+    Boolean(product.customizable) &&
+    (hasBaseStock || inStockCustomPhotos.length > 0 || canMadeToOrder);
+
+  const isCustomMode = canPersonalize && (orderMode === 'custom' || !canBuyInStock);
+  const isMadeToOrderOnly = !canBuyInStock && canMadeToOrder;
+
+  const requireBeadColor =
+    Boolean(product.customizable) && product.customRequireBeadColor !== false;
+  const requireWristSize =
+    Boolean(product.customizable) && Boolean(product.customRequireWristSize);
+
+  const chosenInStockPhoto =
+    !isCustomMode && selectedInStockPhotoUrl !== '__base__'
+      ? inStockCustomPhotos.find((c) => c.url === selectedInStockPhotoUrl) ||
+        (!hasBaseStock ? inStockCustomPhotos[0] || null : null)
+      : null;
+
+  const maxStock = (() => {
+    if (isCustomMode || isMadeToOrderOnly) return 20;
+    if (chosenInStockPhoto) return Math.max(1, chosenInStockPhoto.stock);
+    if (hasVariants) return Math.max(0, Number(selectedVariant?.stock) || 0);
+    return Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
       ? Number(product.stock)
       : 99;
+  })();
 
-  const canOrderCurrent = hasVariants
-    ? Boolean(selectedVariant) && !selectedVariantOut && product.available !== false
-    : Boolean(product.available);
+  const canOrderCurrent = (() => {
+    if (product.available === false) return false;
+    if (isCustomMode) return canPersonalize;
+    if (chosenInStockPhoto) return chosenInStockPhoto.stock > 0;
+    if (hasVariants) return Boolean(selectedVariant) && !selectedVariantOut;
+    return hasBaseStock || canMadeToOrder;
+  })();
 
   const activeUnitPrice =
     hasVariants && selectedVariant && selectedVariant.price !== undefined
@@ -138,8 +225,47 @@ export function ProductModal({
     }
   };
 
+  const handleSelectInStockPhoto = (photoUrl) => {
+    setOrderMode('in_stock');
+    setSelectedInStockPhotoUrl(photoUrl);
+    setSelectedQty(1);
+    setCustomErrors({});
+    if (photoUrl === '__base__') {
+      setActivePhotoIndex(0);
+    } else {
+      const idx = gallery.indexOf(photoUrl);
+      if (idx !== -1) setActivePhotoIndex(idx);
+    }
+  };
+
+  const handleUsePhotoAsReference = (item) => {
+    setOrderMode('custom');
+    setReferencePhoto(item);
+    if (item.label) {
+      setBeadColor(item.label);
+      setCustomErrors((prev) => ({ ...prev, beadColor: '' }));
+    }
+  };
+
   const handleConfirmAdd = () => {
     if (!canOrderCurrent) return;
+
+    // Validar campos obligatorios de personalización
+    if (isCustomMode) {
+      const nextErrors = {};
+      if (requireBeadColor && !beadColor.trim()) {
+        nextErrors.beadColor =
+          'Indícanos el color o combinación de cuentas que te gustaría.';
+      }
+      if (requireWristSize && !wristSize.trim()) {
+        nextErrors.wristSize =
+          'Por favor indica una medida aproximada de tu canilla para poder elaborarlo a tu talla.';
+      }
+      if (Object.keys(nextErrors).length > 0) {
+        setCustomErrors(nextErrors);
+        return;
+      }
+    }
 
     const addOptions = {
       unitPrice: activeUnitPrice,
@@ -150,6 +276,38 @@ export function ProductModal({
         id: selectedVariant.id,
         name: selectedVariant.name,
         image: selectedVariant.image || getProductCoverImage(product),
+      };
+    }
+
+    if (isCustomMode) {
+      addOptions.customSelection = {
+        mode: 'custom',
+        madeToOrder: !hasBaseStock || Boolean(product.allowMadeToOrder),
+        beadColor: beadColor.trim(),
+        wristSize: wristSize.trim(),
+        referenceLabel: referencePhoto?.label || '',
+        referenceImage: referencePhoto?.url || '',
+        notes: customNotes.trim(),
+      };
+    } else if (chosenInStockPhoto) {
+      addOptions.customSelection = {
+        mode: 'in_stock_photo',
+        madeToOrder: false,
+        beadColor: '',
+        wristSize: '',
+        referenceLabel: chosenInStockPhoto.label || 'Diseño en stock',
+        referenceImage: chosenInStockPhoto.url,
+        notes: '',
+      };
+    } else if (isMadeToOrderOnly) {
+      addOptions.customSelection = {
+        mode: 'custom',
+        madeToOrder: true,
+        beadColor: '',
+        wristSize: '',
+        referenceLabel: '',
+        referenceImage: '',
+        notes: '',
       };
     }
 
@@ -170,6 +328,14 @@ export function ProductModal({
 
     onClose();
   };
+
+  const addButtonLabel = isCustomMode
+    ? `Agregar personalizado · ${formatCurrency(totalAddPrice)}`
+    : chosenInStockPhoto
+      ? `Pedir este diseño en stock · ${formatCurrency(totalAddPrice)}`
+      : isMadeToOrderOnly
+        ? `Agregar sobre pedido · ${formatCurrency(totalAddPrice)}`
+        : `Agregar a mi pedido · ${formatCurrency(totalAddPrice)}`;
 
   return (
     <div
@@ -284,7 +450,9 @@ export function ProductModal({
                   <em>
                     {selectedVariant?.name || ''}
                     {selectedVariantOut
-                      ? ' (Agotado)'
+                      ? canMadeToOrder
+                        ? ' (Sobre pedido)'
+                        : ' (Agotado)'
                       : selectedVariant?.stock > 0
                         ? ` · ${selectedVariant.stock} ${selectedVariant.stock === 1 ? 'disponible' : 'disponibles'}`
                         : ''}
@@ -304,7 +472,7 @@ export function ProductModal({
                         type="button"
                         className={`variant-swatch ${
                           isPicked ? 'variant-swatch--selected' : ''
-                        } ${isOut ? 'variant-swatch--out' : ''}`}
+                        } ${isOut && !canMadeToOrder ? 'variant-swatch--out' : ''}`}
                         onClick={() => handleSelectVariant(variant)}
                         aria-pressed={isPicked}
                       >
@@ -314,7 +482,9 @@ export function ProductModal({
                             alt={variant.name}
                           />
                           {isOut ? (
-                            <span className="variant-swatch__out-tag">Agotado</span>
+                            <span className="variant-swatch__out-tag">
+                              {canMadeToOrder ? 'Sobre pedido' : 'Agotado'}
+                            </span>
                           ) : isPicked ? (
                             <span className="pouch-swatch__check" aria-hidden="true">
                               ✓
@@ -323,7 +493,7 @@ export function ProductModal({
                         </div>
                         <span className="pouch-swatch__name">{variant.name}</span>
                         <span className="pouch-swatch__price">
-                          {isOut
+                          {isOut && !canMadeToOrder
                             ? 'Sin existencia'
                             : formatCurrency(variant.price ?? product.price)}
                         </span>
@@ -338,6 +508,343 @@ export function ProductModal({
               <div className="product-modal__box">
                 <strong>Detalles</strong>
                 <span>{product.details}</span>
+              </div>
+            )}
+
+            {/* FLUJO DE PERSONALIZACIÓN Y DISEÑOS EN STOCK */}
+            {canPersonalize && (
+              <div className="product-modal__box product-modal__box--custom">
+                <strong>
+                  {canBuyInStock
+                    ? '¿Cómo te gustaría pedirlo?'
+                    : 'Pedido personalizado · Sobre pedido'}
+                </strong>
+
+                {/* Pestañas En stock (tal cual) vs Personalizar mi pieza */}
+                {canBuyInStock && (
+                  <div className="custom-mode-tabs" role="tablist" aria-label="Modalidad de pedido">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={!isCustomMode}
+                      className={`custom-mode-tab ${
+                        !isCustomMode ? 'custom-mode-tab--active' : ''
+                      }`}
+                      onClick={() => {
+                        setOrderMode('in_stock');
+                        setCustomErrors({});
+                      }}
+                    >
+                      En stock (tal cual)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isCustomMode}
+                      className={`custom-mode-tab ${
+                        isCustomMode ? 'custom-mode-tab--active' : ''
+                      }`}
+                      onClick={() => {
+                        setOrderMode('custom');
+                        setCustomErrors({});
+                      }}
+                    >
+                      Personalizar mi pieza
+                    </button>
+                  </div>
+                )}
+
+                {/* MODO 1: EN STOCK (TAL CUAL) */}
+                {!isCustomMode && canBuyInStock && (
+                  <div className="custom-mode-panel">
+                    {inStockCustomPhotos.length > 0 ? (
+                      <>
+                        <p className="custom-gallery__hint">
+                          Estos diseños están listos en stock para pedirlos así como están:
+                        </p>
+                        <div className="custom-stock-grid">
+                          {hasBaseStock && (
+                            <div
+                              className={`custom-stock-card ${
+                                selectedInStockPhotoUrl === '__base__'
+                                  ? 'custom-stock-card--selected'
+                                  : ''
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                className="custom-stock-card__select"
+                                onClick={() => handleSelectInStockPhoto('__base__')}
+                                aria-pressed={selectedInStockPhotoUrl === '__base__'}
+                              >
+                                <div className="custom-stock-card__img-wrap">
+                                  <img
+                                    src={resolvePublicUrl(getProductCoverImage(product))}
+                                    alt="Diseño principal"
+                                  />
+                                  <span className="custom-stock-card__tag">En stock</span>
+                                  {selectedInStockPhotoUrl === '__base__' && (
+                                    <span className="pouch-swatch__check" aria-hidden="true">
+                                      ✓
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="custom-stock-card__name">
+                                  Diseño principal
+                                </span>
+                                <span className="custom-stock-card__meta">
+                                  {Number(product.stock) === 1
+                                    ? 'Última pieza'
+                                    : `${product.stock} disp.`}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+
+                          {inStockCustomPhotos.map((item, idx) => {
+                            const isPicked = chosenInStockPhoto?.url === item.url;
+                            return (
+                              <div
+                                key={`${item.url}-${idx}`}
+                                className={`custom-stock-card ${
+                                  isPicked ? 'custom-stock-card--selected' : ''
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  className="custom-stock-card__select"
+                                  onClick={() => handleSelectInStockPhoto(item.url)}
+                                  aria-pressed={isPicked}
+                                >
+                                  <div className="custom-stock-card__img-wrap">
+                                    <img
+                                      src={resolvePublicUrl(item.url)}
+                                      alt={item.label || `Diseño en stock ${idx + 1}`}
+                                    />
+                                    <span className="custom-stock-card__tag">En stock</span>
+                                    {isPicked && (
+                                      <span className="pouch-swatch__check" aria-hidden="true">
+                                        ✓
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="custom-stock-card__name">
+                                    {item.label || `Diseño ${idx + 1}`}
+                                  </span>
+                                  <span className="custom-stock-card__meta">
+                                    {item.stock === 1
+                                      ? 'Última pieza'
+                                      : `${item.stock} disp.`}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="custom-stock-card__zoom"
+                                  onClick={() => setZoomedCustomImage(item)}
+                                  aria-label={`Ampliar foto de ${item.label || `diseño ${idx + 1}`}`}
+                                  title="Ver de cerca"
+                                >
+                                  Ampliar
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="custom-gallery__hint" style={{ margin: 0 }}>
+                        Disponible para entrega inmediata tal como se muestra en las
+                        fotografías. Si prefieres elegir color de cuentas o pedirlo a tu
+                        medida, selecciona <strong>Personalizar mi pieza</strong>.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* MODO 2: PERSONALIZAR MI PIEZA (SOBRE PEDIDO O A MEDIDA) */}
+                {isCustomMode && (
+                  <div className="custom-mode-panel">
+                    {(!hasBaseStock || product.madeToOrderNote) && (
+                      <div className="preorder-banner">
+                        <strong>Sobre pedido</strong> ·{' '}
+                        {product.madeToOrderNote ||
+                          'Elaboramos esta pieza especialmente para ti con los tonos y medida que elijas.'}
+                      </div>
+                    )}
+
+                    {product.customizationOptions && (
+                      <p className="custom-gallery__hint" style={{ margin: 0 }}>
+                        {product.customizationOptions}
+                      </p>
+                    )}
+
+                    {customizationImages.length > 0 && (
+                      <div className="custom-gallery">
+                        <p className="custom-gallery__hint">
+                          Toca cualquier foto para ampliarla. Si alguna dice{' '}
+                          <strong>En stock</strong>, también puedes pedirla tal cual:
+                        </p>
+                        <div className="custom-gallery__grid">
+                          {customizationImages.map((item, idx) => (
+                            <div
+                              key={`${item.url}-${idx}`}
+                              className={`custom-gallery__card ${
+                                referencePhoto?.url === item.url
+                                  ? 'custom-gallery__card--ref'
+                                  : ''
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                className="custom-gallery__item"
+                                onClick={() => setZoomedCustomImage(item)}
+                              >
+                                <div className="custom-stock-card__img-wrap">
+                                  <img
+                                    src={resolvePublicUrl(item.url)}
+                                    alt={item.label || `Opción ${idx + 1}`}
+                                  />
+                                  {item.inStock && item.stock > 0 && (
+                                    <span className="custom-stock-card__tag">
+                                      En stock
+                                    </span>
+                                  )}
+                                </div>
+                                {item.label && <span>{item.label}</span>}
+                              </button>
+
+                              {item.inStock && item.stock > 0 ? (
+                                <button
+                                  type="button"
+                                  className="custom-gallery__action custom-gallery__action--stock"
+                                  onClick={() => handleSelectInStockPhoto(item.url)}
+                                >
+                                  Pedir tal cual
+                                </button>
+                              ) : item.label ? (
+                                <button
+                                  type="button"
+                                  className="custom-gallery__action"
+                                  onClick={() => handleUsePhotoAsReference(item)}
+                                >
+                                  Usar tono
+                                </button>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campo: Color de las cuentas */}
+                    {requireBeadColor && (
+                      <div className="custom-field">
+                        <label htmlFor="custom-bead-color" className="custom-field__label">
+                          Color de las cuentas <span className="custom-field__req">*</span>
+                        </label>
+                        <input
+                          id="custom-bead-color"
+                          type="text"
+                          className={`field__input ${
+                            customErrors.beadColor ? 'field__input--error' : ''
+                          }`}
+                          placeholder="Ej. Azul cielo con perla, verde salvia, rosa palo..."
+                          value={beadColor}
+                          onChange={(e) => {
+                            setBeadColor(e.target.value);
+                            if (customErrors.beadColor) {
+                              setCustomErrors((prev) => ({ ...prev, beadColor: '' }));
+                            }
+                          }}
+                        />
+                        {customErrors.beadColor && (
+                          <p className="field__error" role="alert">
+                            {customErrors.beadColor}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Campo OBLIGATORIO: Medida aproximada de la canilla */}
+                    {requireWristSize && (
+                      <div className="custom-field">
+                        <label htmlFor="custom-wrist-size" className="custom-field__label">
+                          Medida aproximada de tu canilla{' '}
+                          <span className="custom-field__req">*</span>
+                        </label>
+                        <div className="wrist-presets" role="group" aria-label="Medidas aproximadas sugeridas">
+                          {WRIST_SIZE_PRESETS.map((size) => (
+                            <button
+                              key={size}
+                              type="button"
+                              className={`wrist-preset-chip ${
+                                wristSize.trim().toLowerCase() === size.toLowerCase()
+                                  ? 'wrist-preset-chip--active'
+                                  : ''
+                              }`}
+                              onClick={() => {
+                                setWristSize(size);
+                                if (customErrors.wristSize) {
+                                  setCustomErrors((prev) => ({ ...prev, wristSize: '' }));
+                                }
+                              }}
+                            >
+                              {size}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          id="custom-wrist-size"
+                          type="text"
+                          className={`field__input ${
+                            customErrors.wristSize ? 'field__input--error' : ''
+                          }`}
+                          placeholder="O escribe tu medida aprox. (ej. 15.5 cm, muñeca delgada ~15 cm)"
+                          value={wristSize}
+                          onChange={(e) => {
+                            setWristSize(e.target.value);
+                            if (customErrors.wristSize) {
+                              setCustomErrors((prev) => ({ ...prev, wristSize: '' }));
+                            }
+                          }}
+                        />
+                        <p className="custom-field__hint">
+                          Mide tu muñeca con una cinta o listón y agrega aprox. 1 cm para
+                          mayor comodidad.
+                        </p>
+                        {customErrors.wristSize && (
+                          <p className="field__error" role="alert">
+                            {customErrors.wristSize}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Detalle extra opcional */}
+                    <div className="custom-field">
+                      <label htmlFor="custom-extra-notes" className="custom-field__label">
+                        Otros detalles de personalización (opcional)
+                      </label>
+                      <input
+                        id="custom-extra-notes"
+                        type="text"
+                        className="field__input"
+                        placeholder="Ej. Medalla de San Benito, inicial M, cruz dorada..."
+                        value={customNotes}
+                        onChange={(e) => setCustomNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Aviso sobre pedido para productos NO personalizables con stock 0 */}
+            {!canPersonalize && isMadeToOrderOnly && (
+              <div className="preorder-banner">
+                <strong>Sobre pedido</strong> ·{' '}
+                {product.madeToOrderNote ||
+                  'Esta pieza no está en stock inmediato, pero la elaboramos especialmente para ti al confirmar tu pedido.'}
               </div>
             )}
 
@@ -454,40 +961,6 @@ export function ProductModal({
               </div>
             )}
 
-            {product.customizable &&
-              (product.customizationOptions || customizationImages.length > 0) && (
-                <div className="product-modal__box">
-                  <strong>Personalización opcional</strong>
-                  {product.customizationOptions && (
-                    <span>{product.customizationOptions}</span>
-                  )}
-
-                  {customizationImages.length > 0 && (
-                    <div className="custom-gallery">
-                      <p className="custom-gallery__hint">
-                        Toca una imagen para ver de cerca lo que puedes personalizar:
-                      </p>
-                      <div className="custom-gallery__grid">
-                        {customizationImages.map((item, idx) => (
-                          <button
-                            key={`${item.url}-${idx}`}
-                            type="button"
-                            className="custom-gallery__item"
-                            onClick={() => setZoomedCustomImage(item)}
-                          >
-                            <img
-                              src={resolvePublicUrl(item.url)}
-                              alt={item.label || `Opción de personalización ${idx + 1}`}
-                            />
-                            {item.label && <span>{item.label}</span>}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
             <div className="product-modal__actions">
               {canOrderCurrent ? (
                 <>
@@ -523,7 +996,7 @@ export function ProductModal({
                     className="btn btn--primary btn--full"
                     onClick={handleConfirmAdd}
                   >
-                    Agregar a mi pedido · {formatCurrency(totalAddPrice)}
+                    {addButtonLabel}
                   </button>
 
                   {quantityInOrder > 0 && (
@@ -575,6 +1048,20 @@ export function ProductModal({
             />
             {zoomedCustomImage.label && (
               <p className="custom-zoom-card__caption">{zoomedCustomImage.label}</p>
+            )}
+            {zoomedCustomImage.inStock && zoomedCustomImage.stock > 0 && (
+              <div style={{ marginTop: '10px', textAlign: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => {
+                    handleSelectInStockPhoto(zoomedCustomImage.url);
+                    setZoomedCustomImage(null);
+                  }}
+                >
+                  Pedir este diseño tal cual (en stock)
+                </button>
+              </div>
             )}
           </div>
         </div>

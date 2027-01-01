@@ -29,15 +29,33 @@ export function ProductCard({
   );
   const soldOutVariantsCount = variants.length - availableVariants.length;
 
-  const isAvailable = hasVariants
-    ? availableVariants.length > 0 && product.available !== false
-    : Boolean(product.available);
+  const customImages = Array.isArray(product.customizationImages)
+    ? product.customizationImages
+    : [];
+  const inStockCustomPhotos = product.customizable
+    ? customImages.filter((c) => c && c.inStock && (Number(c.stock) || 0) > 0)
+    : [];
+
+  const hasBaseStock = hasVariants
+    ? availableVariants.length > 0
+    : (Number(product.stock) || 0) > 0;
+  const hasImmediateStock = hasBaseStock || inStockCustomPhotos.length > 0;
+  const canMadeToOrder =
+    Boolean(product.allowMadeToOrder) && product.available !== false;
+  const isAvailable =
+    product.available !== false && (hasImmediateStock || canMadeToOrder);
+  const isMadeToOrderOnly = isAvailable && !hasImmediateStock && canMadeToOrder;
 
   const availabilityText = !isAvailable
     ? 'Agotado'
-    : hasVariants && soldOutVariantsCount > 0
-      ? `${availableVariants.length} disp. · ${soldOutVariantsCount} agotado`
-      : product.availabilityLabel || 'Disponible';
+    : isMadeToOrderOnly
+      ? product.availabilityLabel &&
+        product.availabilityLabel.toLowerCase() !== 'disponible'
+        ? product.availabilityLabel
+        : 'Sobre pedido'
+      : hasVariants && soldOutVariantsCount > 0
+        ? `${availableVariants.length} disp. · ${soldOutVariantsCount} agotado`
+        : product.availabilityLabel || 'Disponible';
 
   const shape = EDITORIAL_SHAPES[index % EDITORIAL_SHAPES.length];
 
@@ -50,7 +68,10 @@ export function ProductCard({
   const coverImage = getProductCoverImage(product);
   const needsPouchSelection =
     Boolean(product.includesPouch) && !isSelfPouch && hasPouchOptions;
-  const mustOpenModalToSelect = hasVariants || needsPouchSelection;
+  const needsCustomModal =
+    Boolean(product.customizable) || Boolean(product.allowMadeToOrder);
+  const mustOpenModalToSelect =
+    hasVariants || needsPouchSelection || needsCustomModal;
 
   const variantPrices = hasVariants
     ? variants.map((v) => Number(v.price) || Number(product.price) || 0)
@@ -89,7 +110,11 @@ export function ProductCard({
         <div className="product-card__badges">
           <span
             className={`status-badge ${
-              isAvailable ? 'status-badge--available' : 'status-badge--unavailable'
+              !isAvailable
+                ? 'status-badge--unavailable'
+                : isMadeToOrderOnly
+                  ? 'status-badge--preorder'
+                  : 'status-badge--available'
             }`}
           >
             {availabilityText}
@@ -161,9 +186,15 @@ export function ProductCard({
             >
               {quantityInOrder > 0
                 ? `En tu pedido (${quantityInOrder}) · Elegir otro`
-                : hasVariants
-                  ? 'Elegir modelo y agregar'
-                  : 'Elegir monedero y agregar'}
+                : isMadeToOrderOnly
+                  ? product.customizable
+                    ? 'Personalizar sobre pedido'
+                    : 'Pedir sobre pedido'
+                  : product.customizable
+                    ? 'Elegir o personalizar'
+                    : hasVariants
+                      ? 'Elegir modelo y agregar'
+                      : 'Elegir monedero y agregar'}
             </button>
           ) : quantityInOrder > 0 ? (
             <div className="product-card__in-note">

@@ -148,6 +148,7 @@ export async function createOrderNote({ items, customer, existingFolio = null })
     lineSubtotal: item.price * item.quantity,
     image: item.image,
     variantChoice: item.variantChoice || null,
+    customSelection: item.customSelection || null,
     pouchChoice: item.pouchChoice || null,
   }));
 

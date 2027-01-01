@@ -4,6 +4,7 @@ import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { getOrderStatusInfo } from '../data/orderStatuses';
 import { formatCurrency, formatRequestedDate } from '../services/orderService';
+import { formatCustomSelectionText } from '../utils/customSelection';
 import {
   buildWhatsAppOrderUrl,
   canUseNativeShare,
@@ -102,6 +103,9 @@ export function OrderNote({
                   {item.quantity} × {formatCurrency(item.price)}
                   {item.variantChoice?.name
                     ? ` · Modelo: ${item.variantChoice.name}`
+                    : ''}
+                  {item.customSelection
+                    ? ` · ${formatCustomSelectionText(item.customSelection)}`
                     : ''}
                   {item.pouchChoice?.name
                     ? ` · Monedero incluido: ${item.pouchChoice.name}`

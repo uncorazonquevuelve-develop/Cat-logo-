@@ -858,6 +858,10 @@
               <span>Visible como disponible para pedido</span>
             </label>
             <label class="checkbox-row">
+              <input id="prod-allow-made-to-order" type="checkbox" />
+              <span>Disponible sobre pedido (aunque el stock sea 0)</span>
+            </label>
+            <label class="checkbox-row">
               <input id="prod-has-variants" type="checkbox" />
               <span>Tiene varios modelos / piezas en la foto</span>
             </label>
@@ -873,6 +877,21 @@
               <input id="prod-hidden" type="checkbox" />
               <span>Oculto (borrador, aún no visible al público)</span>
             </label>
+          </div>
+
+          <div id="prod-made-to-order-box" class="manual-box hidden">
+            <label class="field">
+              <span>Nota de elaboración sobre pedido (opcional)</span>
+              <input
+                id="prod-made-to-order-note"
+                type="text"
+                class="input"
+                placeholder="Ej. Elaboración sobre pedido en 3 a 5 días hábiles."
+              />
+            </label>
+            <span class="muted small">
+              Si tu stock llega a 0, el producto aparecerá como <strong>Sobre pedido</strong> en lugar de Agotado. Para pausarlo por completo (si no hay material), desmarca <em>Visible como disponible</em>.
+            </span>
           </div>
 
           <!-- Variantes / Modelos individuales (ej. 2 productos en la misma foto) -->
@@ -904,12 +923,23 @@
             </span>
           </div>
 
-          <!-- Imágenes de referencia para personalización (solo visible si Acepta personalización está activo) -->
+          <!-- Imágenes y opciones de personalización (solo visible si Acepta personalización está activo) -->
           <div id="prod-custom-gallery-box" class="manual-box hidden">
+            <div class="checkbox-grid" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+              <label class="checkbox-row">
+                <input id="prod-custom-bead-color" type="checkbox" checked />
+                <span>Permitir elegir color de las cuentas al personalizar</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="prod-custom-wrist-size" type="checkbox" />
+                <span>Pedir obligatoriamente medida aprox. de la canilla</span>
+              </label>
+            </div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
-                <p class="order-card__section-title" style="margin:0;">Imágenes de lo que se puede personalizar</p>
-                <span class="muted small">Sube fotos de medallas, colores, hilos o dijes disponibles (con título opcional).</span>
+                <p class="order-card__section-title" style="margin:0;">Fotos de opciones / diseños personalizables</p>
+                <span class="muted small">Sube fotos de colores de cuentas, medallas o diseños. Si alguna foto <strong>sí la tienes en stock</strong>, márcala para que puedan pedirla tal cual está.</span>
               </div>
               <label class="btn btn--outline btn--sm">
                 + Subir opciones

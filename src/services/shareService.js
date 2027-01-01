@@ -8,6 +8,7 @@
  */
 
 import { CONTACT_CONFIG } from '../config/contact.js';
+import { formatCustomSelectionText } from '../utils/customSelection.js';
 import { formatCurrency, formatRequestedDate } from './orderService.js';
 
 export function getSanitizedWhatsAppNumber() {
@@ -34,6 +35,8 @@ export function buildOrderShareMessage(orderNote) {
     ...orderNote.items.map((item) => {
       const extras = [];
       if (item.variantChoice?.name) extras.push(`Modelo: ${item.variantChoice.name}`);
+      const customText = formatCustomSelectionText(item.customSelection);
+      if (customText) extras.push(customText);
       if (item.pouchChoice?.name) extras.push(`Monedero incluido: ${item.pouchChoice.name}`);
       const suffix = extras.length > 0 ? ` (${extras.join(' · ')})` : '';
       return `• ${item.quantity} × ${item.name}${suffix} — ${formatCurrency(item.lineSubtotal)}`;

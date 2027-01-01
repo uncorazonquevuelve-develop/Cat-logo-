@@ -31,11 +31,20 @@ function sanitizeProduct(product) {
         .map((entry) => {
           if (typeof entry === 'string') {
             const url = cleanLegacyDemoImage(entry);
-            return url ? { url, label: '' } : null;
+            return url ? { url, label: '', inStock: false, stock: 0 } : null;
           }
           if (entry && entry.url) {
             const url = cleanLegacyDemoImage(entry.url);
-            return url ? { ...entry, url } : null;
+            if (!url) return null;
+            const cStock = Math.max(0, Number.parseInt(entry.stock, 10) || 0);
+            const cInStock = Boolean(entry.inStock) && cStock > 0;
+            return {
+              ...entry,
+              url,
+              label: String(entry.label || '').trim(),
+              inStock: cInStock,
+              stock: cInStock ? cStock : 0,
+            };
           }
           return null;
         })

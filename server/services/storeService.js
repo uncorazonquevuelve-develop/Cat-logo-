@@ -366,6 +366,21 @@ export function createOrUpdateOrder({
             image: String(item.variantChoice.image || ''),
           }
         : null;
+    const customSelection =
+      item.customSelection && typeof item.customSelection === 'object'
+        ? {
+            mode:
+              item.customSelection.mode === 'in_stock_photo'
+                ? 'in_stock_photo'
+                : 'custom',
+            madeToOrder: Boolean(item.customSelection.madeToOrder),
+            beadColor: String(item.customSelection.beadColor || '').trim(),
+            wristSize: String(item.customSelection.wristSize || '').trim(),
+            referenceLabel: String(item.customSelection.referenceLabel || '').trim(),
+            referenceImage: String(item.customSelection.referenceImage || '').trim(),
+            notes: String(item.customSelection.notes || '').trim(),
+          }
+        : null;
     return {
       id: String(item.id || `custom-${Date.now().toString(36)}`),
       lineKey: String(item.lineKey || item.id || `custom-${Date.now().toString(36)}`),
@@ -377,6 +392,7 @@ export function createOrUpdateOrder({
       image: String(item.image || ''),
       variantChoice,
       pouchChoice,
+      customSelection,
     };
   });
 
@@ -621,11 +637,11 @@ export function upsertProduct(productInput, existingId = null) {
   const store = readStore();
   const stockNum = Math.max(0, Number.parseInt(productInput.stock, 10) || 0);
   const priceNum = Math.max(0, Number(productInput.price) || 0);
+  const allowMadeToOrder = Boolean(productInput.allowMadeToOrder);
   const explicitAvailable =
     typeof productInput.available === 'boolean'
       ? productInput.available
-      : stockNum > 0;
-  const available = stockNum === 0 ? false : explicitAvailable;
+      : stockNum > 0 || allowMadeToOrder;
 
   const slugBase = String(productInput.code || productInput.name || 'producto')
     .toLowerCase()
@@ -654,12 +670,16 @@ export function upsertProduct(productInput, existingId = null) {
         .map((entry) => {
           if (typeof entry === 'string') {
             const url = entry.trim();
-            return url ? { url, label: '' } : null;
+            return url ? { url, label: '', inStock: false, stock: 0 } : null;
           }
           if (entry && typeof entry === 'object' && entry.url) {
+            const cStock = Math.max(0, Number.parseInt(entry.stock, 10) || 0);
+            const cInStock = Boolean(entry.inStock) && cStock > 0;
             return {
               url: String(entry.url).trim(),
               label: String(entry.label || '').trim(),
+              inStock: cInStock,
+              stock: cInStock ? cStock : 0,
             };
           }
           return null;
@@ -698,12 +718,36 @@ export function upsertProduct(productInput, existingId = null) {
   const hasAnyAvailableVariant = hasVariants
     ? normalizedVariants.some((v) => v.available && v.stock > 0)
     : false;
+  const hasInStockCustomPhoto =
+    Boolean(productInput.customizable) &&
+    normalizedCustomImages.some((img) => img.inStock && img.stock > 0);
+  const canOrderOnRequest = explicitAvailable && allowMadeToOrder;
   const effectiveAvailable = hasVariants
-    ? hasAnyAvailableVariant && explicitAvailable
-    : available;
+    ? (hasAnyAvailableVariant || hasInStockCustomPhoto || allowMadeToOrder) && explicitAvailable
+    : (stockNum > 0 || hasInStockCustomPhoto || allowMadeToOrder) && explicitAvailable;
   const effectivePrice = hasVariants
     ? Math.min(...normalizedVariants.map((v) => v.price))
     : priceNum;
+  const isCustomEnabled = Boolean(productInput.customizable);
+  const customRequireBeadColor = isCustomEnabled
+    ? productInput.customRequireBeadColor !== undefined
+      ? Boolean(productInput.customRequireBeadColor)
+      : true
+    : false;
+  const customRequireWristSize = isCustomEnabled
+    ? Boolean(productInput.customRequireWristSize)
+    : false;
+
+  const computedAvailabilityLabel = (() => {
+    const manual = String(productInput.availabilityLabel || '').trim();
+    if (!effectiveAvailable) return 'Agotado';
+    if (effectiveStock === 0 && !hasInStockCustomPhoto && canOrderOnRequest) {
+      if (!manual || manual.toLowerCase() === 'disponible' || manual.toLowerCase() === 'agotado') {
+        return 'Sobre pedido';
+      }
+    }
+    return manual || 'Disponible';
+  })();
 
   const record = {
     id,
@@ -718,16 +762,16 @@ export function upsertProduct(productInput, existingId = null) {
     images: normalizedImages,
     variants: normalizedVariants,
     available: effectiveAvailable,
-    availabilityLabel:
-      String(productInput.availabilityLabel || '').trim() ||
-      (effectiveAvailable ? 'Disponible' : 'Agotado'),
+    allowMadeToOrder,
+    madeToOrderNote: String(productInput.madeToOrderNote || '').trim(),
+    availabilityLabel: computedAvailabilityLabel,
     includesPouch: Boolean(productInput.includesPouch),
     pouchNote: String(productInput.pouchNote || '').trim(),
-    customizable: Boolean(productInput.customizable),
+    customizable: isCustomEnabled,
+    customRequireBeadColor,
+    customRequireWristSize,
     customizationOptions: String(productInput.customizationOptions || '').trim(),
-    customizationImages: Boolean(productInput.customizable)
-      ? normalizedCustomImages
-      : [],
+    customizationImages: isCustomEnabled ? normalizedCustomImages : [],
     hiddenFromCatalog: Boolean(productInput.hiddenFromCatalog),
     isExample: false,
   };

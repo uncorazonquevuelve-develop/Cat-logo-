@@ -1429,3 +1429,30 @@ body {
   padding-top: 14px;
   border-top: 1px solid var(--border-subtle);
 }
+
+.custom-img-stock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.custom-img-stock-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.custom-img-stock-qty {
+  width: 48px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 0.74rem;
+  text-align: center;
+}

@@ -400,6 +400,22 @@ function getCalendarGroupLabel(statusKey) {
   return 'Pedido sin confirmar';
 }
 
+function formatAdminCustomSelection(cs) {
+  if (!cs || typeof cs !== 'object') return '';
+  if (cs.mode === 'in_stock_photo') {
+    return cs.referenceLabel
+      ? `Diseño en stock (tal cual): ${cs.referenceLabel}`
+      : 'Diseño en stock (tal cual)';
+  }
+  const parts = [];
+  if (cs.madeToOrder) parts.push('Sobre pedido');
+  if (cs.beadColor) parts.push(`Cuentas: ${cs.beadColor}`);
+  if (cs.wristSize) parts.push(`Canilla aprox.: ${cs.wristSize}`);
+  if (cs.referenceLabel) parts.push(`Ref.: ${cs.referenceLabel}`);
+  if (cs.notes) parts.push(cs.notes);
+  return parts.length > 0 ? `Personalizado · ${parts.join(' · ')}` : '';
+}
+
 function renderOrders() {
   const query = (document.getElementById('orders-search').value || '').trim().toLowerCase();
   const statusFilter = document.getElementById('orders-status-filter').value || 'all';
@@ -482,6 +498,7 @@ function renderOrders() {
                     <span>
                       ${item.quantity} × ${escapeHtml(item.name)} <span class="muted">(${escapeHtml(item.code)})</span>
                       ${item.variantChoice?.name ? `<div class="muted small">↳ Modelo: <strong>${escapeHtml(item.variantChoice.name)}</strong></div>` : ''}
+                      ${item.customSelection ? `<div class="muted small">↳ <strong>${escapeHtml(formatAdminCustomSelection(item.customSelection))}</strong></div>` : ''}
                       ${item.pouchChoice?.name ? `<div class="muted small">↳ Incluye monedero: <strong>${escapeHtml(item.pouchChoice.name)}</strong></div>` : ''}
                     </span>
                     <strong>${formatMXN(item.lineSubtotal)}</strong>
@@ -753,6 +770,10 @@ function renderCalendarDayDetail(eventsByDate) {
               .map((it) => {
                 const extras = [];
                 if (it.variantChoice?.name) extras.push(`Modelo: ${escapeHtml(it.variantChoice.name)}`);
+                if (it.customSelection) {
+                  const csText = formatAdminCustomSelection(it.customSelection);
+                  if (csText) extras.push(escapeHtml(csText));
+                }
                 if (it.pouchChoice?.name) extras.push(`Monedero: ${escapeHtml(it.pouchChoice.name)}`);
                 return `<li><span>${it.quantity} × ${escapeHtml(it.name)}${extras.length ? ` <span class="muted">(${extras.join(' · ')})</span>` : ''}</span><span>${formatMXN(it.lineSubtotal)}</span></li>`;
               })
@@ -983,7 +1004,20 @@ function renderProducts() {
       const catLabel =
         state.catalog.categories.find((c) => c.id === p.category)?.label || p.category;
       const stockNum = Number(p.stock) || 0;
-      const statusClass = !p.available || stockNum === 0 ? 'pill--danger' : stockNum <= 2 ? 'pill--warn' : 'pill--ok';
+      const customInStockCount = Array.isArray(p.customizationImages)
+        ? p.customizationImages.filter((c) => c && c.inStock && (Number(c.stock) || 0) > 0).length
+        : 0;
+      const isMadeToOrderOnly =
+        Boolean(p.available) && stockNum === 0 && customInStockCount === 0 && Boolean(p.allowMadeToOrder);
+      const statusClass = !p.available
+        ? 'pill--danger'
+        : isMadeToOrderOnly
+          ? 'pill--partial'
+          : stockNum === 0 && customInStockCount === 0
+            ? 'pill--danger'
+            : stockNum <= 2 && customInStockCount === 0
+              ? 'pill--warn'
+              : 'pill--ok';
       const photosCount = Array.isArray(p.images) && p.images.length > 0 ? p.images.length : 1;
       const customImgsCount = Array.isArray(p.customizationImages) ? p.customizationImages.length : 0;
       const variants = Array.isArray(p.variants) ? p.variants : [];
@@ -1001,12 +1035,14 @@ function renderProducts() {
                 ${p.hiddenFromCatalog ? '<span class="pill pill--partial">Borrador (oculto)</span>' : ''}
                 ${salesCount > 0 ? `<span class="pill pill--paid">★ ${salesCount} ${salesCount === 1 ? 'vendido' : 'vendidos'}</span>` : ''}
                 <span class="pill ${statusClass}">
-                  ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
+                  ${!p.available ? 'Agotado' : isMadeToOrderOnly ? 'Sobre pedido' : stockNum > 0 ? `Stock: ${stockNum}` : `${customInStockCount} en stock`}
                 </span>
+                ${p.allowMadeToOrder && !isMadeToOrderOnly ? '<span class="pill pill--partial">Acepta sobre pedido</span>' : ''}
                 ${hasVariants ? `<span class="pill pill--paid">${variants.length} modelos</span>` : ''}
                 ${photosCount > 1 ? `<span class="pill">${photosCount} fotos</span>` : ''}
                 ${p.includesPouch ? '<span class="pill pill--shipped">Incluye monedero</span>' : ''}
                 ${p.customizable ? `<span class="pill pill--partial">Personalizable${customImgsCount > 0 ? ` · ${customImgsCount}` : ''}</span>` : ''}
+                ${p.customRequireWristSize ? '<span class="pill">Pide canilla</span>' : ''}
               </div>
             </div>
           </div>
@@ -1099,6 +1135,11 @@ function renderPouchNoteBox() {
   document.getElementById('prod-pouch-note-box').classList.toggle('hidden', !checked);
 }
 
+function renderMadeToOrderBox() {
+  const checked = document.getElementById('prod-allow-made-to-order').checked;
+  document.getElementById('prod-made-to-order-box').classList.toggle('hidden', !checked);
+}
+
 function renderVariantsEditor() {
   const box = document.getElementById('prod-variants-box');
   const enabled = document.getElementById('prod-has-variants').checked;
@@ -1168,24 +1209,40 @@ function renderCustomGalleryEditor() {
   }
   wrap.innerHTML = state.draftCustomImages
     .map(
-      (entry, idx) => `
+      (entry, idx) => {
+        const isInStock = Boolean(entry.inStock) && (Number(entry.stock) || 0) > 0;
+        const stockVal = isInStock ? Number(entry.stock) || 1 : 0;
+        return `
       <div class="admin-gallery-item">
         <div class="admin-gallery-item__img-wrap">
           <img src="${escapeHtml(entry.url)}" alt="${escapeHtml(entry.label || `Opción ${idx + 1}`)}" />
+          ${isInStock ? `<span class="admin-gallery-item__cover" style="background:#566e4e;">En stock (${stockVal})</span>` : ''}
         </div>
         <input
           type="text"
           class="admin-gallery-item__caption js-custom-img-label"
           data-index="${idx}"
-          placeholder="Ej. Medallas, colores..."
+          placeholder="Ej. Azul cielo, Perla..."
           value="${escapeHtml(entry.label || '')}"
         />
+        <div class="custom-img-stock-row">
+          <label class="custom-img-stock-check">
+            <input type="checkbox" class="js-custom-img-instock" data-index="${idx}" ${isInStock ? 'checked' : ''} />
+            <span>En stock</span>
+          </label>
+          ${
+            isInStock
+              ? `<input type="number" min="1" step="1" class="custom-img-stock-qty js-custom-img-stock" data-index="${idx}" value="${stockVal}" aria-label="Stock disponible de esta foto" />`
+              : ''
+          }
+        </div>
         <div class="admin-gallery-item__actions">
-          <span></span>
+          <span class="muted" style="font-size:0.68rem;">${isInStock ? 'Pedir tal cual' : 'Inspiración'}</span>
           <button type="button" class="link-btn js-remove-custom-img" data-index="${idx}" style="font-size:0.72rem; color:var(--rose-deep);">Quitar</button>
         </div>
       </div>
-    `
+    `;
+      }
     )
     .join('');
 }
@@ -1218,11 +1275,23 @@ function openProductModal(product = null) {
     product?.customizationOptions || '';
   document.getElementById('prod-available').checked =
     product ? Boolean(product.available) : true;
+  document.getElementById('prod-allow-made-to-order').checked = Boolean(
+    product?.allowMadeToOrder
+  );
+  document.getElementById('prod-made-to-order-note').value =
+    product?.madeToOrderNote || '';
   document.getElementById('prod-has-variants').checked =
     Array.isArray(product?.variants) && product.variants.length > 0;
   document.getElementById('prod-includes-pouch').checked = Boolean(product?.includesPouch);
   document.getElementById('prod-pouch-note').value = product?.pouchNote || '';
   document.getElementById('prod-customizable').checked = Boolean(product?.customizable);
+  document.getElementById('prod-custom-bead-color').checked =
+    product && product.customRequireBeadColor !== undefined
+      ? Boolean(product.customRequireBeadColor)
+      : true;
+  document.getElementById('prod-custom-wrist-size').checked = Boolean(
+    product?.customRequireWristSize
+  );
   document.getElementById('prod-hidden').checked = Boolean(product?.hiddenFromCatalog);
 
   if (product) {
@@ -1235,8 +1304,13 @@ function openProductModal(product = null) {
     state.draftCustomImages = Array.isArray(product.customizationImages)
       ? product.customizationImages.map((entry) =>
           typeof entry === 'string'
-            ? { url: entry, label: '' }
-            : { url: entry.url, label: entry.label || '' }
+            ? { url: entry, label: '', inStock: false, stock: 0 }
+            : {
+                url: entry.url,
+                label: entry.label || '',
+                inStock: Boolean(entry.inStock) && (Number(entry.stock) || 0) > 0,
+                stock: Math.max(0, Number.parseInt(entry.stock, 10) || 0),
+              }
         )
       : [];
     state.draftVariants = Array.isArray(product.variants)
@@ -1258,6 +1332,7 @@ function openProductModal(product = null) {
   renderProductGalleryEditor();
   renderVariantsEditor();
   renderPouchNoteBox();
+  renderMadeToOrderBox();
   renderCustomGalleryEditor();
 
   const deleteBtn = document.getElementById('delete-product-btn');
@@ -1937,6 +2012,16 @@ function bindEvents() {
     if (e.target.classList.contains('js-quick-save')) {
       const price = Number(card.querySelector('.js-quick-price').value) || 0;
       const stock = Math.max(0, Number.parseInt(card.querySelector('.js-quick-stock').value, 10) || 0);
+      const hasInStockCustom =
+        Array.isArray(product.customizationImages) &&
+        product.customizationImages.some((c) => c && c.inStock && (Number(c.stock) || 0) > 0);
+      const keepAvail = stock > 0 || Boolean(product.allowMadeToOrder) || hasInStockCustom;
+      const nextLabel =
+        stock > 0 || hasInStockCustom
+          ? 'Disponible'
+          : product.allowMadeToOrder
+            ? 'Sobre pedido'
+            : 'Agotado';
       try {
         await api(`/api/admin/products/${encodeURIComponent(product.id)}`, {
           method: 'PUT',
@@ -1944,8 +2029,8 @@ function bindEvents() {
             ...product,
             price,
             stock,
-            available: stock > 0,
-            availabilityLabel: stock > 0 ? 'Disponible' : 'Agotado',
+            available: keepAvail,
+            availabilityLabel: nextLabel,
           }),
         });
         await loadAllData();
@@ -2033,7 +2118,18 @@ function bindEvents() {
     }
   });
   document.getElementById('prod-includes-pouch').addEventListener('change', renderPouchNoteBox);
-  document.getElementById('prod-customizable').addEventListener('change', renderCustomGalleryEditor);
+  document.getElementById('prod-allow-made-to-order').addEventListener('change', renderMadeToOrderBox);
+  document.getElementById('prod-customizable').addEventListener('change', () => {
+    const isCustom = document.getElementById('prod-customizable').checked;
+    if (isCustom) {
+      // Sugerir medida de canilla automáticamente si el producto pertenece a canilla/pulsera
+      const cat = String(document.getElementById('prod-category').value || '').toLowerCase();
+      if (cat.includes('canilla') || cat.includes('pulsera')) {
+        document.getElementById('prod-custom-wrist-size').checked = true;
+      }
+    }
+    renderCustomGalleryEditor();
+  });
 
   document.getElementById('prod-file-input').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
@@ -2073,7 +2169,7 @@ function bindEvents() {
       showToast(`Subiendo ${files.length} ${files.length === 1 ? 'opción' : 'opciones'}...`);
       for (const file of files) {
         const url = await uploadImageFile(file);
-        state.draftCustomImages.push({ url, label: '' });
+        state.draftCustomImages.push({ url, label: '', inStock: false, stock: 0 });
       }
       renderCustomGalleryEditor();
       showToast('Imágenes de personalización subidas');
@@ -2085,9 +2181,27 @@ function bindEvents() {
   });
 
   document.getElementById('prod-custom-gallery-editor').addEventListener('input', (e) => {
+    const idx = Number(e.target.dataset.index);
+    if (!Number.isFinite(idx) || !state.draftCustomImages[idx]) return;
     if (e.target.classList.contains('js-custom-img-label')) {
-      const idx = Number(e.target.dataset.index);
       state.draftCustomImages[idx].label = e.target.value;
+    } else if (e.target.classList.contains('js-custom-img-stock')) {
+      const qty = Math.max(1, Number.parseInt(e.target.value, 10) || 1);
+      state.draftCustomImages[idx].stock = qty;
+      state.draftCustomImages[idx].inStock = true;
+    }
+  });
+
+  document.getElementById('prod-custom-gallery-editor').addEventListener('change', (e) => {
+    const idx = Number(e.target.dataset.index);
+    if (!Number.isFinite(idx) || !state.draftCustomImages[idx]) return;
+    if (e.target.classList.contains('js-custom-img-instock')) {
+      const checked = e.target.checked;
+      state.draftCustomImages[idx].inStock = checked;
+      state.draftCustomImages[idx].stock = checked
+        ? Math.max(1, Number(state.draftCustomImages[idx].stock) || 1)
+        : 0;
+      renderCustomGalleryEditor();
     }
   });
 
@@ -2119,6 +2233,12 @@ function bindEvents() {
           .filter((v) => v.name)
       : [];
 
+    const allowMadeToOrder = document.getElementById('prod-allow-made-to-order').checked;
+    const isVisibleAvailable = document.getElementById('prod-available').checked;
+    const hasInStockCustom =
+      isCustomizable &&
+      state.draftCustomImages.some((img) => Boolean(img.inStock) && (Number(img.stock) || 0) > 0);
+
     const payload = {
       name: document.getElementById('prod-name').value.trim(),
       code: document.getElementById('prod-code').value.trim(),
@@ -2130,12 +2250,22 @@ function bindEvents() {
       availabilityLabel: document.getElementById('prod-availability-label').value.trim(),
       customizationOptions: document.getElementById('prod-custom-options').value.trim(),
       available: hasVariants
-        ? cleanedVariants.some((v) => v.available && v.stock > 0) &&
-          document.getElementById('prod-available').checked
-        : stock > 0 && document.getElementById('prod-available').checked,
+        ? (cleanedVariants.some((v) => v.available && v.stock > 0) ||
+            hasInStockCustom ||
+            allowMadeToOrder) &&
+          isVisibleAvailable
+        : (stock > 0 || hasInStockCustom || allowMadeToOrder) && isVisibleAvailable,
+      allowMadeToOrder,
+      madeToOrderNote: document.getElementById('prod-made-to-order-note').value.trim(),
       includesPouch: document.getElementById('prod-includes-pouch').checked,
       pouchNote: document.getElementById('prod-pouch-note').value.trim(),
       customizable: isCustomizable,
+      customRequireBeadColor: isCustomizable
+        ? document.getElementById('prod-custom-bead-color').checked
+        : false,
+      customRequireWristSize: isCustomizable
+        ? document.getElementById('prod-custom-wrist-size').checked
+        : false,
       hiddenFromCatalog: document.getElementById('prod-hidden').checked,
       isExample: false,
       image: images[0],
