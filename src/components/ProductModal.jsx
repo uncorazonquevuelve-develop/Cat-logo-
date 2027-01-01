@@ -26,9 +26,8 @@ export function ProductModal({
   const [selectedPouchId, setSelectedPouchId] = useState('');
   const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
 
-  // Estado de personalización dinámica por pieza y diseños en stock
-  const [orderMode, setOrderMode] = useState('in_stock'); // 'in_stock' | 'custom'
-  const [selectedInStockPhotoUrl, setSelectedInStockPhotoUrl] = useState('__base__');
+  // Estado de personalización dinámica por pieza (directa al abrir) y opción de foto en stock tal cual
+  const [selectedInStockPhotoUrl, setSelectedInStockPhotoUrl] = useState('');
   const [customValues, setCustomValues] = useState({});
   const [customNotes, setCustomNotes] = useState('');
   const [referencePhoto, setReferencePhoto] = useState(null);
@@ -94,6 +93,7 @@ export function ProductModal({
     setConfirmCloseOpen(false);
     setWantsExtraPouch(false);
     setSelectedPouchId(pouchProducts[0]?.id || '');
+    setSelectedInStockPhotoUrl('');
     setCustomValues({});
     setCustomNotes('');
     setReferencePhoto(null);
@@ -107,28 +107,7 @@ export function ProductModal({
     } else {
       setSelectedVariantId('');
     }
-
-    if (product) {
-      const hasBase =
-        variants.length > 0
-          ? variants.some((v) => v.available !== false && (Number(v.stock) || 0) > 0)
-          : (Number(product.stock) || 0) > 0;
-
-      if (hasBase) {
-        setOrderMode('in_stock');
-        setSelectedInStockPhotoUrl('__base__');
-      } else if (inStockCustomPhotos.length > 0) {
-        setOrderMode('in_stock');
-        setSelectedInStockPhotoUrl(inStockCustomPhotos[0].url);
-      } else if (product.customizable && product.allowMadeToOrder) {
-        setOrderMode('custom');
-        setSelectedInStockPhotoUrl('__base__');
-      } else {
-        setOrderMode('in_stock');
-        setSelectedInStockPhotoUrl('__base__');
-      }
-    }
-  }, [product, pouchProducts, variants, inStockCustomPhotos]);
+  }, [product, pouchProducts, variants]);
 
   const hasAnyCustomValue = useMemo(
     () =>
@@ -203,18 +182,24 @@ export function ProductModal({
     Boolean(product.customizable) &&
     (hasBaseStock || inStockCustomPhotos.length > 0 || canMadeToOrder);
 
-  const isCustomMode = canPersonalize && (orderMode === 'custom' || !canBuyInStock);
+  const chosenInStockPhoto = selectedInStockPhotoUrl
+    ? inStockCustomPhotos.find((c) => c.url === selectedInStockPhotoUrl) || null
+    : null;
+
+  // En productos personalizables siempre se muestran de una vez las opciones de personalización
+  // (salvo que la clienta elija explícitamente pedir una foto en stock "tal cual")
+  const isCustomMode = canPersonalize && !chosenInStockPhoto;
   const isMadeToOrderOnly = !canBuyInStock && canMadeToOrder;
 
-  const chosenInStockPhoto =
-    !isCustomMode && selectedInStockPhotoUrl !== '__base__'
-      ? inStockCustomPhotos.find((c) => c.url === selectedInStockPhotoUrl) ||
-        (!hasBaseStock ? inStockCustomPhotos[0] || null : null)
-      : null;
-
   const maxStock = (() => {
-    if (isCustomMode || isMadeToOrderOnly) return 20;
     if (chosenInStockPhoto) return Math.max(1, chosenInStockPhoto.stock);
+    if (isCustomMode || isMadeToOrderOnly) {
+      return !hasBaseStock || canMadeToOrder
+        ? 20
+        : Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
+          ? Number(product.stock)
+          : 20;
+    }
     if (hasVariants) return Math.max(0, Number(selectedVariant?.stock) || 0);
     return Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
       ? Number(product.stock)
@@ -264,20 +249,15 @@ export function ProductModal({
   };
 
   const handleSelectInStockPhoto = (photoUrl) => {
-    setOrderMode('in_stock');
     setSelectedInStockPhotoUrl(photoUrl);
     setSelectedQty(1);
     setCustomErrors({});
-    if (photoUrl === '__base__') {
-      setActivePhotoIndex(0);
-    } else {
-      const idx = gallery.indexOf(photoUrl);
-      if (idx !== -1) setActivePhotoIndex(idx);
-    }
+    const idx = gallery.indexOf(photoUrl);
+    if (idx !== -1) setActivePhotoIndex(idx);
   };
 
   const handleUsePhotoAsReference = (item) => {
-    setOrderMode('custom');
+    setSelectedInStockPhotoUrl('');
     setReferencePhoto(item);
     if (item.label) {
       const targetField =
@@ -355,7 +335,7 @@ export function ProductModal({
 
       addOptions.customSelection = {
         mode: 'custom',
-        madeToOrder: !hasBaseStock || Boolean(product.allowMadeToOrder),
+        madeToOrder: !hasBaseStock && Boolean(product.allowMadeToOrder),
         beadColor: beadColorVal,
         wristSize: wristSizeVal,
         fields: filledFields,
@@ -405,13 +385,11 @@ export function ProductModal({
     onClose();
   };
 
-  const addButtonLabel = isCustomMode
-    ? `Agregar personalizado · ${formatCurrency(totalAddPrice)}`
-    : chosenInStockPhoto
-      ? `Pedir este diseño en stock · ${formatCurrency(totalAddPrice)}`
-      : isMadeToOrderOnly
-        ? `Agregar sobre pedido · ${formatCurrency(totalAddPrice)}`
-        : `Agregar a mi pedido · ${formatCurrency(totalAddPrice)}`;
+  const addButtonLabel = chosenInStockPhoto
+    ? `Pedir este diseño en stock · ${formatCurrency(totalAddPrice)}`
+    : isMadeToOrderOnly
+      ? `Agregar sobre pedido · ${formatCurrency(totalAddPrice)}`
+      : `Agregar a mi pedido · ${formatCurrency(totalAddPrice)}`;
 
   return (
     <div
@@ -587,157 +565,28 @@ export function ProductModal({
               </div>
             )}
 
-            {/* FLUJO DE PERSONALIZACIÓN DINÁMICA POR PIEZA Y DISEÑOS EN STOCK */}
+            {/* FLUJO DE PERSONALIZACIÓN DIRECTA POR PIEZA */}
             {canPersonalize && (
               <div className="product-modal__box product-modal__box--custom">
-                <strong>
-                  {canBuyInStock
-                    ? '¿Cómo te gustaría pedirlo?'
-                    : 'Pedido personalizado · Sobre pedido'}
-                </strong>
+                <strong>Personaliza tu pieza</strong>
 
-                {canBuyInStock && (
-                  <div className="custom-mode-tabs" role="tablist" aria-label="Modalidad de pedido">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={!isCustomMode}
-                      className={`custom-mode-tab ${
-                        !isCustomMode ? 'custom-mode-tab--active' : ''
-                      }`}
-                      onClick={() => {
-                        setOrderMode('in_stock');
-                        setCustomErrors({});
-                      }}
-                    >
-                      En stock (tal cual)
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={isCustomMode}
-                      className={`custom-mode-tab ${
-                        isCustomMode ? 'custom-mode-tab--active' : ''
-                      }`}
-                      onClick={() => {
-                        setOrderMode('custom');
-                        setCustomErrors({});
-                      }}
-                    >
-                      Personalizar mi pieza
-                    </button>
-                  </div>
-                )}
-
-                {/* MODO 1: EN STOCK (TAL CUAL) */}
-                {!isCustomMode && canBuyInStock && (
+                {chosenInStockPhoto ? (
                   <div className="custom-mode-panel">
-                    {inStockCustomPhotos.length > 0 ? (
-                      <>
-                        <p className="custom-gallery__hint">
-                          Estos diseños están listos en stock para pedirlos así como están:
-                        </p>
-                        <div className="custom-stock-grid">
-                          {hasBaseStock && (
-                            <div
-                              className={`custom-stock-card ${
-                                selectedInStockPhotoUrl === '__base__'
-                                  ? 'custom-stock-card--selected'
-                                  : ''
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                className="custom-stock-card__select"
-                                onClick={() => handleSelectInStockPhoto('__base__')}
-                                aria-pressed={selectedInStockPhotoUrl === '__base__'}
-                              >
-                                <div className="custom-stock-card__img-wrap">
-                                  <img
-                                    src={resolvePublicUrl(getProductCoverImage(product))}
-                                    alt="Diseño principal"
-                                  />
-                                  <span className="custom-stock-card__tag">En stock</span>
-                                  {selectedInStockPhotoUrl === '__base__' && (
-                                    <span className="pouch-swatch__check" aria-hidden="true">
-                                      ✓
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="custom-stock-card__name">
-                                  Diseño principal
-                                </span>
-                                <span className="custom-stock-card__meta">
-                                  {Number(product.stock) === 1
-                                    ? 'Última pieza'
-                                    : `${product.stock} disp.`}
-                                </span>
-                              </button>
-                            </div>
-                          )}
-
-                          {inStockCustomPhotos.map((item, idx) => {
-                            const isPicked = chosenInStockPhoto?.url === item.url;
-                            return (
-                              <div
-                                key={`${item.url}-${idx}`}
-                                className={`custom-stock-card ${
-                                  isPicked ? 'custom-stock-card--selected' : ''
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  className="custom-stock-card__select"
-                                  onClick={() => handleSelectInStockPhoto(item.url)}
-                                  aria-pressed={isPicked}
-                                >
-                                  <div className="custom-stock-card__img-wrap">
-                                    <img
-                                      src={resolvePublicUrl(item.url)}
-                                      alt={item.label || `Diseño en stock ${idx + 1}`}
-                                    />
-                                    <span className="custom-stock-card__tag">En stock</span>
-                                    {isPicked && (
-                                      <span className="pouch-swatch__check" aria-hidden="true">
-                                        ✓
-                                      </span>
-                                    )}
-                                  </div>
-                                  <span className="custom-stock-card__name">
-                                    {item.label || `Diseño ${idx + 1}`}
-                                  </span>
-                                  <span className="custom-stock-card__meta">
-                                    {item.stock === 1
-                                      ? 'Última pieza'
-                                      : `${item.stock} disp.`}
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="custom-stock-card__zoom"
-                                  onClick={() => setZoomedCustomImage(item)}
-                                  aria-label={`Ampliar foto de ${item.label || `diseño ${idx + 1}`}`}
-                                  title="Ver de cerca"
-                                >
-                                  Ampliar
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <p className="custom-gallery__hint" style={{ margin: 0 }}>
-                        Disponible para entrega inmediata tal como se muestra en las
-                        fotografías. Si prefieres personalizar esta pieza, selecciona{' '}
-                        <strong>Personalizar mi pieza</strong>.
-                      </p>
-                    )}
+                    <div className="preorder-banner" style={{ borderLeftColor: '#6b8562', backgroundColor: 'rgba(174, 191, 166, 0.22)' }}>
+                      <strong>✓ Diseño en stock seleccionado tal cual:</strong>{' '}
+                      {chosenInStockPhoto.label || 'Diseño de la fotografía'}{' '}
+                      ({chosenInStockPhoto.stock === 1 ? 'última pieza' : `${chosenInStockPhoto.stock} disponibles`})
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => setSelectedInStockPhotoUrl('')}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      Cambiar y personalizar a mi gusto
+                    </button>
                   </div>
-                )}
-
-                {/* MODO 2: PERSONALIZAR MI PIEZA (CAMPOS CONFIGURADOS PARA ESTA PIEZA) */}
-                {isCustomMode && (
+                ) : (
                   <div className="custom-mode-panel">
                     {(!hasBaseStock || product.madeToOrderNote) && (
                       <div className="preorder-banner">
@@ -757,7 +606,7 @@ export function ProductModal({
                       <div className="custom-gallery">
                         <p className="custom-gallery__hint">
                           Toca cualquier foto para ampliarla. Si alguna dice{' '}
-                          <strong>En stock</strong>, también puedes pedirla tal cual:
+                          <strong>En stock</strong>, puedes pedirla así como está:
                         </p>
                         <div className="custom-gallery__grid">
                           {customizationImages.map((item, idx) => (
