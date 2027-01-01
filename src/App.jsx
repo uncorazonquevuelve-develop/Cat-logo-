@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   getAvailablePouchProducts,
   isPouchProduct,
@@ -53,6 +53,62 @@ export function App() {
   const [isOrderOpen, setIsOrderOpen] = useState(false);
   const [orderInitialStep, setOrderInitialStep] = useState('review');
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [productModalDirty, setProductModalDirty] = useState(false);
+  const [orderDrawerDirty, setOrderDrawerDirty] = useState(false);
+  const [inquiryFormDirty, setInquiryFormDirty] = useState(false);
+  const scrollRestoredRef = useRef(false);
+
+  const hasUnsavedWork = productModalDirty || orderDrawerDirty || inquiryFormDirty;
+
+  // Recordar posición de navegación al recargar (quedarse exactamente donde estábamos)
+  useEffect(() => {
+    if (loading || scrollRestoredRef.current) return;
+    scrollRestoredRef.current = true;
+    try {
+      const savedY = Number(window.sessionStorage.getItem('ucqv_public_scroll_y') || 0);
+      if (savedY > 0) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo(0, savedY);
+        });
+      }
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    let timer = null;
+    const handleScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        try {
+          window.sessionStorage.setItem('ucqv_public_scroll_y', String(window.scrollY || 0));
+        } catch {
+          // Ignorar
+        }
+      }, 150);
+    };
+
+    const handleBeforeUnload = (event) => {
+      try {
+        window.sessionStorage.setItem('ucqv_public_scroll_y', String(window.scrollY || 0));
+      } catch {
+        // Ignorar
+      }
+      if (hasUnsavedWork) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [hasUnsavedWork]);
 
   const openOrderDrawer = useCallback((step = 'review') => {
     setOrderInitialStep(step);
@@ -100,7 +156,10 @@ export function App() {
           onInspectProduct={setSelectedProduct}
           onOpenOrder={() => openOrderDrawer('review')}
         />
-        <SpecialOrderSection specialOrders={specialOrders} />
+        <SpecialOrderSection
+          specialOrders={specialOrders}
+          onDirtyChange={setInquiryFormDirty}
+        />
       </main>
 
       <Footer
@@ -124,6 +183,7 @@ export function App() {
         onClose={() => setSelectedProduct(null)}
         onAdd={addItem}
         onOpenOrder={() => openOrderDrawer('review')}
+        onDirtyChange={setProductModalDirty}
       />
 
       <OrderDrawer
@@ -141,6 +201,7 @@ export function App() {
         onBeginEditingNote={beginEditingNote}
         onStartFreshOrder={startFreshOrder}
         onGenerateOrder={generateOrder}
+        onDirtyChange={setOrderDrawerDirty}
       />
     </>
   );

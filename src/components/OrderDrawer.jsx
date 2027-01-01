@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
@@ -10,6 +10,7 @@ import {
 } from '../services/orderService';
 import { formatCustomSelectionText } from '../utils/customSelection';
 import { BrandWave } from './BrandWave';
+import { ConfirmDialog } from './ConfirmDialog';
 import { OrderForm } from './OrderForm';
 import { OrderNote } from './OrderNote';
 
@@ -57,11 +58,13 @@ export function OrderDrawer({
   onBeginEditingNote,
   onStartFreshOrder,
   onGenerateOrder,
+  onDirtyChange,
 }) {
   const [drawerTab, setDrawerTab] = useState('note'); // 'note' | 'track'
   const [step, setStep] = useState('review');
   const [activeNote, setActiveNote] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   // Estado del buscador de seguimiento integrado dentro de Mi pedido
   const [trackQuery, setTrackQuery] = useState('');
@@ -78,6 +81,7 @@ export function OrderDrawer({
       .slice(0, 4);
     setRecentFolios(recent);
     setTrackError('');
+    setConfirmCloseOpen(false);
 
     if (initialStep === 'track') {
       setDrawerTab('track');
@@ -92,10 +96,46 @@ export function OrderDrawer({
     }
   }, [isOpen, initialStep, latestNote]);
 
+  const hasUnsavedFormData =
+    Boolean(isOpen) &&
+    drawerTab === 'note' &&
+    step === 'details' &&
+    Boolean(
+      customerDraft?.name?.trim() ||
+        customerDraft?.phone?.trim() ||
+        customerDraft?.email?.trim() ||
+        customerDraft?.instagram?.trim() ||
+        customerDraft?.city?.trim() ||
+        customerDraft?.requestedDate?.trim() ||
+        customerDraft?.customization?.trim() ||
+        customerDraft?.notes?.trim()
+    );
+
+  const hasUnsavedDrawerChanges =
+    Boolean(isOpen) && (hasUnsavedFormData || Boolean(editingFolio && step !== 'ready'));
+
+  useEffect(() => {
+    if (onDirtyChange) onDirtyChange(hasUnsavedDrawerChanges);
+    return () => {
+      if (onDirtyChange) onDirtyChange(false);
+    };
+  }, [hasUnsavedDrawerChanges, onDirtyChange]);
+
+  const requestClose = useCallback(() => {
+    if (hasUnsavedDrawerChanges) {
+      setConfirmCloseOpen(true);
+    } else {
+      onClose();
+    }
+  }, [hasUnsavedDrawerChanges, onClose]);
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (confirmCloseOpen) return;
+        requestClose();
+      }
     };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
@@ -103,7 +143,7 @@ export function OrderDrawer({
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, requestClose, confirmCloseOpen]);
 
   if (!isOpen) return null;
 
@@ -208,7 +248,7 @@ export function OrderDrawer({
       aria-modal="true"
       aria-labelledby="order-drawer-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <aside className="drawer">
@@ -223,7 +263,7 @@ export function OrderDrawer({
           <button
             type="button"
             className="drawer__close"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Cerrar panel de pedido"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -636,6 +676,28 @@ export function OrderDrawer({
           </div>
         )}
       </aside>
+
+      <ConfirmDialog
+        isOpen={confirmCloseOpen}
+        eyebrow="Pedido pendiente"
+        title={
+          editingFolio
+            ? `¿Salir sin guardar cambios de #${editingFolio}?`
+            : 'Tienes datos pendientes en tu pedido'
+        }
+        message={
+          editingFolio
+            ? 'Aún no guardas las modificaciones de tu nota. Si cierras ahora, podrás continuar después desde Mi pedido.'
+            : 'Todavía no generas tu nota de pedido. Tus productos siguen guardados, pero falta finalizar tus datos.'
+        }
+        confirmLabel="Salir de aquí"
+        cancelLabel="Seguir completando"
+        onCancel={() => setConfirmCloseOpen(false)}
+        onConfirm={() => {
+          setConfirmCloseOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 }

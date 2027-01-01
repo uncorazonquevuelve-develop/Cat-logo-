@@ -1,15 +1,280 @@
 {
-  "updatedAt": "2027-01-01T18:00:00.000Z",
+  "updatedAt": "2027-01-01T21:16:42.201Z",
   "categories": [
-    { "id": "todos", "label": "Todos" },
-    { "id": "rosarios", "label": "Rosarios" },
-    { "id": "rosarios-de-canilla", "label": "Rosarios de canilla" },
-    { "id": "denarios", "label": "Denarios" },
-    { "id": "pulseras", "label": "Pulseras" },
-    { "id": "llaveros", "label": "Llaveros" },
-    { "id": "bolsitas-monedero", "label": "Bolsitas monedero" },
-    { "id": "detalles-especiales", "label": "Detalles especiales" }
+    {
+      "id": "todos",
+      "label": "Todos"
+    },
+    {
+      "id": "rosarios",
+      "label": "Rosarios"
+    },
+    {
+      "id": "rosarios-de-canilla",
+      "label": "Rosarios de canilla"
+    },
+    {
+      "id": "denarios",
+      "label": "Denarios"
+    },
+    {
+      "id": "pulseras",
+      "label": "Pulseras"
+    },
+    {
+      "id": "llaveros",
+      "label": "Llaveros"
+    },
+    {
+      "id": "detalles-especiales",
+      "label": "Detalles especiales"
+    },
+    {
+      "id": "bolsitas-monedero",
+      "label": "Bolsitas monedero"
+    }
   ],
-  "products": [],
-  "upcomingEvents": []
+  "products": [
+    {
+      "stock": 6,
+      "id": "can-001",
+      "code": "CAN-001",
+      "name": "Rosario de Canilla Arena",
+      "category": "rosarios-de-canilla",
+      "description": "Un pequeño detalle en tonos crema y dorado suave para llevar contigo todos los días y recordar la oración.",
+      "details": "Formato ligero y práctico.",
+      "price": 190,
+      "image": "/assets/products/rosario-canilla-arena.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": false,
+      "customizationOptions": "",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 5,
+      "id": "can-002",
+      "code": "CAN-002",
+      "name": "Rosario de Canilla Rosa Polvo",
+      "category": "rosarios-de-canilla",
+      "description": "Diseño delicado en tono rosa empolvado con acabado dorado sutil. Cercano, femenino y sencillo.",
+      "details": "Elaboración bajo pedido disponible.",
+      "price": 195,
+      "image": "/assets/products/rosario-canilla-rosa.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Posibilidad de añadir inicial dorada.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 8,
+      "id": "den-001",
+      "code": "DEN-001",
+      "name": "Denario Paz Interior",
+      "category": "denarios",
+      "description": "Denario compacto en verde salvia suave, ideal para llevar en la bolsa, el coche o la mesa de noche.",
+      "details": "Diez cuentas con cruz minimalista.",
+      "price": 120,
+      "image": "/assets/products/denario-paz.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": false,
+      "customizationOptions": "",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 7,
+      "id": "den-002",
+      "code": "DEN-002",
+      "name": "Denario Marfil Clásico",
+      "category": "denarios",
+      "description": "Cuentas tono marfil con acento azul profundo y medalla delicada. Sencillez que acompaña cada día.",
+      "details": "Ideal para recuerdos o detalles personales.",
+      "price": 135,
+      "image": "/assets/products/denario-marfil.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Disponible para pedidos de recuerdos con tarjeta personalizada.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 3,
+      "id": "det-001",
+      "code": "DET-001",
+      "name": "Cajita de Oración UCQV",
+      "category": "detalles-especiales",
+      "description": "Set de regalo en caja de papel algodón con listón salvia, pensado para acompañar momentos especiales de fe.",
+      "details": "Incluye empaque especial y tarjeta.",
+      "price": 390,
+      "image": "/assets/products/detalle-cajita.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Incluye mensaje personalizado escrito a mano en la tarjeta.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 4,
+      "id": "lla-001",
+      "code": "LLA-001",
+      "name": "Llavero Refugio",
+      "category": "llaveros",
+      "description": "Llavero artesanal en tonos azul grisáceo y arena con medalla pequeña y borla de algodón natural.",
+      "details": "Ligero para llaves o bolsa.",
+      "price": 165,
+      "image": "/assets/products/llavero-refugio.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Puedes solicitar cambio de medalla sujeto a disponibilidad.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 6,
+      "id": "pul-001",
+      "code": "PUL-001",
+      "name": "Pulsera Camino de Gracia",
+      "category": "pulseras",
+      "description": "Hilo tejido en tono arena natural con pequeña cruz dorada y detalle azul grisáceo. Discreta y cómoda para el uso diario.",
+      "details": "Nudo deslizable ajustable.",
+      "price": 150,
+      "image": "/assets/products/pulsera-gracia.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Puedes indicar si prefieres medida estándar o más pequeña.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 0,
+      "id": "pul-002",
+      "code": "PUL-002",
+      "name": "Pulsera Medalla Serena",
+      "category": "pulseras",
+      "description": "Cadena fina dorada con pequeña medalla ovalada y dos perlas sutiles. Un recordatorio discreto y luminoso.",
+      "details": "Acabado delicado con broche ajustable.",
+      "price": 210,
+      "image": "/assets/products/pulsera-medalla.jpg",
+      "available": false,
+      "availabilityLabel": "Por confirmar / Agotado",
+      "customizable": false,
+      "customizationOptions": "",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 5,
+      "id": "ros-001",
+      "code": "ROS-001",
+      "name": "Rosario Cielo Sereno",
+      "category": "rosarios",
+      "description": "Cuentas en tono azul grisáceo mate con delicados engarces dorados. Un detalle sereno para acompañar tus momentos de oración.",
+      "details": "Incluye bolsita de resguardo.",
+      "price": 250,
+      "image": "/assets/products/rosario-azul.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Opción de elegir medalla o inicial en la cruz.",
+      "isExample": false,
+      "salesCount": 0
+    },
+    {
+      "stock": 4,
+      "id": "ros-002",
+      "code": "ROS-002",
+      "name": "Rosario Perla y Olivo",
+      "category": "rosarios",
+      "description": "Combinación suave de tonos verde salvia y perla marfil, pensado como un regalo atemporal lleno de paz.",
+      "details": "Presentación lista para obsequio.",
+      "price": 280,
+      "image": "/assets/products/rosario-olivo.jpg",
+      "available": true,
+      "availabilityLabel": "Disponible",
+      "customizable": true,
+      "customizationOptions": "Se puede agregar tarjeta con dedicatoria breve.",
+      "isExample": false,
+      "salesCount": 0
+    }
+  ],
+  "hero": {
+    "eyebrow": "Catálogo digital · UCQV",
+    "title": "Un corazón que vuelve",
+    "subtitle": "Detalles que acompañan el camino de la fe.",
+    "lead": "Descubre la colección",
+    "primaryCta": "Ver catálogo",
+    "secondaryCta": "Cómo funciona",
+    "image": "/assets/products/hero-collection.jpg",
+    "imageAlt": "Colección artesanal de detalles religiosos de Un corazón que vuelve sobre lino crema",
+    "quietPhrase": "Volver al centro. Volver a Él."
+  },
+  "about": {
+    "eyebrow": "Nuestra esencia",
+    "title": "Sobre Un corazón que vuelve",
+    "lead": "Un espacio pequeño, cuidado e íntimo creado para acompañar el regreso al centro: el camino de la fe.",
+    "paragraphs": [
+      "“Un corazón que vuelve” nace del deseo de recordar, en medio de la rutina diaria, que siempre podemos regresar a Dios con calma, confianza y sencillez.",
+      "Cada rosario, denario, pulsera y detalle es elegido o preparado con intención, pensando en que sea un recordatorio cercano de oración, paz y esperanza — tanto para ti como para regalar a alguien que quieres acompañar."
+    ],
+    "quote": "Volver al centro. Volver a Él.",
+    "image": "/assets/products/detalle-cajita.jpg",
+    "imageAlt": "Detalle artesanal de Un corazón que vuelve en empaque de papel algodón y listón salvia",
+    "pillars": [
+      {
+        "title": "Con intención",
+        "text": "Cada pieza se prepara con cuidado, buscando belleza serena y significado real."
+      },
+      {
+        "title": "Trato cercano",
+        "text": "Acompañamos cada pedido personalmente para cuidar tus detalles y personalizaciones."
+      },
+      {
+        "title": "Fe en lo cotidiano",
+        "text": "Pequeños recordatorios de paz y oración para llevar contigo todos los días."
+      }
+    ]
+  },
+  "events": {
+    "eyebrow": "Recuerdos con sentido",
+    "title": "Eventos",
+    "lead": "Acompañamos tus celebraciones más especiales con recuerdos y detalles preparados con calma e intención.",
+    "description": "Elaboramos pedidos para recuerdos de eventos con opción de personalización, tarjeta conmemorativa y bolsita tipo monedero. Cuéntanos tu fecha y cuántas piezas necesitas para acompañarte paso a paso.",
+    "occasions": [
+      "Bautizos",
+      "Primeras Comuniones",
+      "Confirmaciones",
+      "Bodas",
+      "Quinceañeras",
+      "Misas y aniversarios"
+    ],
+    "note": "Recomendamos apartar tu evento con anticipación para cuidar cada detalle y personalización.",
+    "image": "/assets/products/rosario-olivo.jpg",
+    "imageAlt": "Recuerdos religiosos artesanales para eventos especiales de Un corazón que vuelve"
+  },
+  "upcomingEvents": [],
+  "specialOrders": {
+    "eyebrow": "Recuerdos con sentido",
+    "title": "Pedidos especiales y recuerdos",
+    "lead": "¿Tienes un bautizo, primera comunión, confirmación, boda o celebración especial?",
+    "description": "Preparamos recuerdos y detalles personalizados con calma e intención. Déjanos tus datos y lo que tienes en mente para ponernos en contacto contigo, cotizar y compartirte nuestras opciones.",
+    "occasions": [
+      "Bautizo",
+      "Primera Comunión",
+      "Confirmación",
+      "Boda",
+      "Quinceañera",
+      "Misa o aniversario",
+      "Otro pedido especial"
+    ],
+    "note": "Recomendamos escribirnos con anticipación para cuidar cada detalle, tarjeta conmemorativa o bolsita tipo monedero."
+  }
 }

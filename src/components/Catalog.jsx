@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BRAND_CONFIG } from '../config/brand';
 import { isPouchProduct } from '../config/pouchHelper';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/categories';
@@ -19,7 +19,21 @@ export function Catalog({
   onInspectProduct,
   onOpenOrder,
 }) {
-  const [activeCategory, setActiveCategory] = useState('todos');
+  const [activeCategory, setActiveCategory] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('ucqv_public_category') || 'todos';
+    } catch {
+      return 'todos';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('ucqv_public_category', activeCategory);
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+  }, [activeCategory]);
 
   const safeCategories = useMemo(() => {
     const hasAll = categories.some((c) => c.id === 'todos');

@@ -53,6 +53,17 @@ export function Header({ itemCount, isOrderOpen, onOpenOrder }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [menuOpen]);
+
   const currentNavKey = isOrderOpen ? 'mi-pedido' : activeSection;
 
   const handleNavClick = (sectionId) => {

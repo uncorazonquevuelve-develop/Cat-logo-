@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
+import { ConfirmDialog } from './ConfirmDialog';
 
 const WRIST_SIZE_PRESETS = ['14 cm', '15 cm', '16 cm', '17 cm', '18 cm', '19 cm'];
 
@@ -14,10 +15,12 @@ export function ProductModal({
   onClose,
   onAdd,
   onOpenOrder,
+  onDirtyChange,
 }) {
   const [selectedQty, setSelectedQty] = useState(1);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [zoomedCustomImage, setZoomedCustomImage] = useState(null);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState('');
   const [selectedPouchId, setSelectedPouchId] = useState('');
   const [wantsExtraPouch, setWantsExtraPouch] = useState(false);
@@ -83,6 +86,7 @@ export function ProductModal({
     setSelectedQty(1);
     setActivePhotoIndex(0);
     setZoomedCustomImage(null);
+    setConfirmCloseOpen(false);
     setWantsExtraPouch(false);
     setSelectedPouchId(pouchProducts[0]?.id || '');
     setBeadColor('');
@@ -122,14 +126,39 @@ export function ProductModal({
     }
   }, [product, pouchProducts, variants, inStockCustomPhotos]);
 
+  const hasUnsavedChanges =
+    Boolean(product) &&
+    Boolean(
+      beadColor.trim() ||
+        wristSize.trim() ||
+        customNotes.trim() ||
+        wantsExtraPouch
+    );
+
+  useEffect(() => {
+    if (onDirtyChange) onDirtyChange(hasUnsavedChanges);
+    return () => {
+      if (onDirtyChange) onDirtyChange(false);
+    };
+  }, [hasUnsavedChanges, onDirtyChange]);
+
+  const requestClose = useCallback(() => {
+    if (hasUnsavedChanges) {
+      setConfirmCloseOpen(true);
+    } else {
+      onClose();
+    }
+  }, [hasUnsavedChanges, onClose]);
+
   useEffect(() => {
     if (!product) return undefined;
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        if (confirmCloseOpen) return;
         if (zoomedCustomImage) {
           setZoomedCustomImage(null);
         } else {
-          onClose();
+          requestClose();
         }
       } else if (event.key === 'ArrowRight' && gallery.length > 1) {
         setActivePhotoIndex((i) => (i + 1) % gallery.length);
@@ -143,7 +172,7 @@ export function ProductModal({
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [product, onClose, gallery.length, zoomedCustomImage]);
+  }, [product, requestClose, gallery.length, zoomedCustomImage, confirmCloseOpen]);
 
   if (!product) return null;
 
@@ -344,14 +373,14 @@ export function ProductModal({
       aria-modal="true"
       aria-labelledby="product-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div className="product-modal">
         <button
           type="button"
           className="product-modal__close"
-          onClick={onClose}
+          onClick={requestClose}
           aria-label="Cerrar vista de producto"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -1066,6 +1095,19 @@ export function ProductModal({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={confirmCloseOpen}
+        eyebrow="Cambios pendientes"
+        title="¿Salir sin agregar esta pieza?"
+        message="Escribiste detalles de personalización que aún no se han agregado a tu pedido. Si sales ahora, se perderán."
+        confirmLabel="Salir sin agregar"
+        cancelLabel="Seguir personalizando"
+        onCancel={() => setConfirmCloseOpen(false)}
+        onConfirm={() => {
+          setConfirmCloseOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 }

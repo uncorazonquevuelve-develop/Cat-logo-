@@ -966,6 +966,25 @@
       </div>
     </div>
 
+    <!-- AVISO ESTÉTICO DE CONFIRMACIÓN (CAMBIOS PENDIENTES) -->
+    <div id="unsaved-confirm-modal" class="modal-backdrop modal-backdrop--confirm hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+      <div class="confirm-card">
+        <p id="confirm-modal-eyebrow" class="confirm-card__eyebrow">Cambios pendientes</p>
+        <h3 id="confirm-modal-title" class="confirm-card__title">Tienes cambios sin guardar</h3>
+        <p id="confirm-modal-message" class="confirm-card__message">
+          Si sales ahora, los cambios que realizaste se perderán. ¿Estás segura de salir sin guardar?
+        </p>
+        <div class="confirm-card__actions">
+          <button type="button" id="confirm-modal-cancel" class="btn btn--primary">
+            Seguir editando
+          </button>
+          <button type="button" id="confirm-modal-accept" class="btn btn--danger-soft">
+            Salir sin guardar
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script src="./admin.js"></script>
   </body>
 </html>

@@ -1456,3 +1456,72 @@ body {
   font-size: 0.74rem;
   text-align: center;
 }
+
+/* ---------- Modal estético de confirmación (cambios pendientes) ---------- */
+
+.modal-backdrop--confirm {
+  z-index: 220;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(52, 68, 81, 0.44);
+  backdrop-filter: blur(3px);
+}
+
+.confirm-card {
+  width: 100%;
+  max-width: 430px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 28px 26px 24px;
+  text-align: center;
+  box-shadow: 0 22px 54px rgba(52, 68, 81, 0.22);
+}
+
+.confirm-card__eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #8f7446;
+}
+
+.confirm-card__title {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 1.7rem;
+  font-weight: 400;
+  color: var(--navy);
+  line-height: 1.15;
+}
+
+.confirm-card__message {
+  margin: 0 0 22px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.confirm-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 440px) {
+  .confirm-card__actions {
+    flex-direction: row-reverse;
+    justify-content: center;
+  }
+}
+
+.btn--danger-soft {
+  background: transparent;
+  color: var(--rose-deep);
+  border: 1px solid rgba(138, 79, 75, 0.4);
+}
+
+.btn--danger-soft:hover {
+  background: rgba(220, 200, 197, 0.34);
+  border-color: var(--rose-deep);
+}

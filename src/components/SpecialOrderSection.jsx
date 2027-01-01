@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BRAND_CONFIG } from '../config/brand';
 import { CONTACT_CONFIG } from '../config/contact';
 import { validateCustomerData } from '../services/orderService';
@@ -25,12 +25,33 @@ const EMPTY_INQUIRY = {
  */
 export function SpecialOrderSection({
   specialOrders = BRAND_CONFIG.specialOrders,
+  onDirtyChange,
 }) {
   const [form, setForm] = useState(EMPTY_INQUIRY);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const hasUnsavedInquiry =
+    !submittedRecord &&
+    Boolean(
+      form.name.trim() ||
+        form.phone.trim() ||
+        form.email.trim() ||
+        form.instagram.trim() ||
+        form.city.trim() ||
+        form.eventDate.trim() ||
+        form.quantity.trim() ||
+        form.details.trim()
+    );
+
+  useEffect(() => {
+    if (onDirtyChange) onDirtyChange(hasUnsavedInquiry);
+    return () => {
+      if (onDirtyChange) onDirtyChange(false);
+    };
+  }, [hasUnsavedInquiry, onDirtyChange]);
 
   const occasions =
     Array.isArray(specialOrders?.occasions) && specialOrders.occasions.length > 0
