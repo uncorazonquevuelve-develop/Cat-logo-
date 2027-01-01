@@ -1,4 +1,5 @@
 import { resolvePublicUrl } from '../config/assets';
+import { BRAND_CONFIG } from '../config/brand';
 import { BrandWave } from './BrandWave';
 
 /**
@@ -10,6 +11,7 @@ export function AboutSection({ about, onExploreCatalog }) {
   const paragraphs = Array.isArray(about.paragraphs)
     ? about.paragraphs.filter(Boolean)
     : [];
+  const hasImage = Boolean(about?.image);
 
   return (
     <section
@@ -20,13 +22,21 @@ export function AboutSection({ about, onExploreCatalog }) {
       <div className="container">
         <div className="about-grid">
           <div className="about-media">
-            <div className="about-media__frame">
-              <img
-                src={resolvePublicUrl(about.image)}
-                alt={about.imageAlt || about.title}
-                className="about-media__img"
-                loading="lazy"
-              />
+            <div className={`about-media__frame ${!hasImage ? 'media-placeholder' : ''}`}>
+              {hasImage ? (
+                <img
+                  src={resolvePublicUrl(about.image)}
+                  alt={about.imageAlt || about.title}
+                  className="about-media__img"
+                  loading="lazy"
+                />
+              ) : (
+                <img
+                  src={resolvePublicUrl(BRAND_CONFIG.logo.monogramDark)}
+                  alt={BRAND_CONFIG.logo.alt}
+                  className="media-placeholder__mark"
+                />
+              )}
             </div>
             {about.quote && (
               <p className="about-media__quote">“{about.quote}”</p>

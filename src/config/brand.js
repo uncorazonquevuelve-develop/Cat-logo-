@@ -29,8 +29,8 @@ export const BRAND_CONFIG = {
     lead: 'Descubre la colección',
     primaryCta: 'Ver catálogo',
     secondaryCta: 'Cómo funciona',
-    image: '/assets/products/hero-collection.jpg',
-    imageAlt: 'Colección artesanal de detalles religiosos de Un corazón que vuelve sobre lino crema',
+    image: '',
+    imageAlt: 'Colección artesanal de detalles religiosos de Un corazón que vuelve',
   },
   about: {
     eyebrow: 'Nuestra esencia',
@@ -41,8 +41,8 @@ export const BRAND_CONFIG = {
       'Cada rosario, denario, pulsera y detalle es elegido o preparado con intención, pensando en que sea un recordatorio cercano de oración, paz y esperanza — tanto para ti como para regalar a alguien que quieres acompañar.',
     ],
     quote: 'Volver al centro. Volver a Él.',
-    image: '/assets/products/detalle-cajita.jpg',
-    imageAlt: 'Detalle artesanal de Un corazón que vuelve en empaque de papel algodón y listón salvia',
+    image: '',
+    imageAlt: 'Detalle artesanal de Un corazón que vuelve',
     pillars: [
       {
         title: 'Con intención',

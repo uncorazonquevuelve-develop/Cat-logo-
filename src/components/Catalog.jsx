@@ -11,6 +11,7 @@ export function Catalog({
   products = DEFAULT_PRODUCTS,
   categories = DEFAULT_CATEGORIES,
   pouchProducts = [],
+  loading = false,
   itemCount,
   getItemQuantity,
   onAddItem,
@@ -61,7 +62,17 @@ export function Catalog({
           </span>
         </div>
 
-        {filteredProducts.length === 0 ? (
+        {loading && products.length === 0 ? (
+          <div className="product-grid" aria-label="Cargando colección">
+            {[0, 1, 2].map((idx) => (
+              <div key={idx} className="product-skeleton">
+                <div className="product-skeleton__media" />
+                <div className="product-skeleton__line product-skeleton__line--title" />
+                <div className="product-skeleton__line product-skeleton__line--text" />
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="order-empty">
             <h3 className="order-empty__title">Próximamente en esta categoría</h3>
             <p className="order-empty__text">

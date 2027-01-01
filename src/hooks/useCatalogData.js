@@ -5,43 +5,98 @@ import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/categories';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/products';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const CATALOG_CACHE_KEY = 'ucqv_catalog_cache_v2';
 
-const DEFAULT_CATALOG_STATE = {
-  products: DEFAULT_PRODUCTS,
-  categories: DEFAULT_CATEGORIES,
-  hero: BRAND_CONFIG.hero,
-  about: BRAND_CONFIG.about,
-  events: BRAND_CONFIG.events,
-  upcomingEvents: [],
-  specialOrders: BRAND_CONFIG.specialOrders,
-  source: 'default',
-};
+function cleanLegacyDemoImage(url) {
+  const value = String(url || '').trim();
+  if (!value || value.includes('/assets/products/')) return '';
+  return value;
+}
+
+function sanitizeProduct(product) {
+  if (!product || typeof product !== 'object') return product;
+  const cleanImages = (Array.isArray(product.images) ? product.images : [])
+    .map(cleanLegacyDemoImage)
+    .filter(Boolean);
+  const cleanPrimary = cleanLegacyDemoImage(product.image) || cleanImages[0] || '';
+  const cleanVariants = Array.isArray(product.variants)
+    ? product.variants.map((v) => ({
+        ...v,
+        image: cleanLegacyDemoImage(v.image),
+      }))
+    : [];
+  const cleanCustomImgs = Array.isArray(product.customizationImages)
+    ? product.customizationImages
+        .map((entry) => {
+          if (typeof entry === 'string') {
+            const url = cleanLegacyDemoImage(entry);
+            return url ? { url, label: '' } : null;
+          }
+          if (entry && entry.url) {
+            const url = cleanLegacyDemoImage(entry.url);
+            return url ? { ...entry, url } : null;
+          }
+          return null;
+        })
+        .filter(Boolean)
+    : [];
+
+  return {
+    ...product,
+    image: cleanPrimary,
+    images: cleanImages.length > 0 ? cleanImages : cleanPrimary ? [cleanPrimary] : [],
+    variants: cleanVariants,
+    customizationImages: cleanCustomImgs,
+  };
+}
 
 function mergeCatalogPayload(payload) {
-  if (!payload || typeof payload !== 'object') return DEFAULT_CATALOG_STATE;
+  if (!payload || typeof payload !== 'object') {
+    return {
+      products: DEFAULT_PRODUCTS,
+      categories: DEFAULT_CATEGORIES,
+      hero: BRAND_CONFIG.hero,
+      about: BRAND_CONFIG.about,
+      events: BRAND_CONFIG.events,
+      upcomingEvents: [],
+      specialOrders: BRAND_CONFIG.specialOrders,
+    };
+  }
+
+  const rawHero = {
+    ...BRAND_CONFIG.hero,
+    ...(payload.hero || {}),
+  };
+  const rawAbout = {
+    ...BRAND_CONFIG.about,
+    ...(payload.about || {}),
+  };
+
   return {
-    products:
-      Array.isArray(payload.products) && payload.products.length > 0
-        ? payload.products
-        : DEFAULT_PRODUCTS,
+    products: Array.isArray(payload.products)
+      ? payload.products.map(sanitizeProduct)
+      : DEFAULT_PRODUCTS,
     categories:
       Array.isArray(payload.categories) && payload.categories.length > 0
         ? payload.categories
         : DEFAULT_CATEGORIES,
     hero: {
-      ...BRAND_CONFIG.hero,
-      ...(payload.hero || {}),
+      ...rawHero,
+      image: cleanLegacyDemoImage(rawHero.image),
     },
     about: {
-      ...BRAND_CONFIG.about,
-      ...(payload.about || {}),
+      ...rawAbout,
+      image: cleanLegacyDemoImage(rawAbout.image),
     },
     events: {
       ...BRAND_CONFIG.events,
       ...(payload.events || {}),
     },
     upcomingEvents: Array.isArray(payload.upcomingEvents)
-      ? payload.upcomingEvents
+      ? payload.upcomingEvents.map((ev) => ({
+          ...ev,
+          image: cleanLegacyDemoImage(ev.image),
+        }))
       : [],
     specialOrders: {
       ...BRAND_CONFIG.specialOrders,
@@ -50,49 +105,88 @@ function mergeCatalogPayload(payload) {
   };
 }
 
+function readCachedCatalog() {
+  try {
+    const raw = window.localStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return mergeCatalogPayload(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCatalog(payload) {
+  try {
+    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignorar si almacenamiento está lleno o restringido
+  }
+}
+
 /**
- * Carga la versión más reciente del catálogo (productos, precios, stock,
- * categorías, foto de inicio y textos de "Nosotros"):
- * 1) Intenta desde el backend privado local/configurado (`/api/catalog`)
- * 2) Si el sitio está publicado estáticamente, carga `/catalog-data.json`
- * 3) Como respaldo seguro, usa los datos integrados en `src/data/`
+ * Carga la colección real de UCQV:
+ * - Si el visitante ya cargó el catálogo antes, muestra al instante (0ms) sus
+ *   productos y fotos reales desde caché local mientras actualiza en segundo plano.
+ * - En primera visita muestra un estado de carga limpio sin fotos de prueba.
  */
 export function useCatalogData() {
-  const [catalog, setCatalog] = useState(DEFAULT_CATALOG_STATE);
+  const [catalog, setCatalog] = useState(() => {
+    const cached = readCachedCatalog();
+    if (cached) {
+      return { ...cached, loading: false, source: 'cache' };
+    }
+    return {
+      ...mergeCatalogPayload(null),
+      loading: true,
+      source: 'loading',
+    };
+  });
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      // 1. Intentar API en vivo
       try {
         const res = await fetch(`${API_BASE}/api/catalog`, {
           cache: 'no-store',
         });
         if (res.ok) {
           const data = await res.json();
+          const merged = mergeCatalogPayload(data);
+          writeCachedCatalog(merged);
           if (!cancelled) {
-            setCatalog({ ...mergeCatalogPayload(data), source: 'api' });
+            setCatalog({ ...merged, loading: false, source: 'api' });
           }
           return;
         }
       } catch {
-        // Continuar con respaldo estático
+        // Continuar con respaldo estático si el backend no responde
       }
 
-      // 2. Intentar snapshot estático generado por el panel privado
       try {
         const staticRes = await fetch(resolvePublicUrl('/catalog-data.json'), {
           cache: 'no-store',
         });
         if (staticRes.ok) {
           const data = await staticRes.json();
+          const merged = mergeCatalogPayload(data);
           if (!cancelled) {
-            setCatalog({ ...mergeCatalogPayload(data), source: 'snapshot' });
+            setCatalog((prev) =>
+              prev.source === 'cache'
+                ? { ...prev, loading: false }
+                : { ...merged, loading: false, source: 'snapshot' }
+            );
           }
+          return;
         }
       } catch {
-        // Mantener datos por defecto
+        // Ignorar
+      }
+
+      if (!cancelled) {
+        setCatalog((prev) => ({ ...prev, loading: false }));
       }
     }
 

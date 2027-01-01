@@ -19,8 +19,16 @@ import { MobileOrderBar } from './components/MobileOrderBar';
 import { Footer } from './components/Footer';
 
 export function App() {
-  const { products, categories, hero, about, events, upcomingEvents, specialOrders } =
-    useCatalogData();
+  const {
+    products,
+    categories,
+    hero,
+    about,
+    events,
+    upcomingEvents,
+    specialOrders,
+    loading,
+  } = useCatalogData();
   const pouchProducts = useMemo(
     () => getAvailablePouchProducts(products, categories),
     [products, categories]
@@ -71,7 +79,7 @@ export function App() {
       />
 
       <main>
-        <Hero hero={hero} onExploreCatalog={handleExploreCatalog} />
+        <Hero hero={hero} loading={loading} onExploreCatalog={handleExploreCatalog} />
         <EditorialShowcase
           products={products}
           onInspectProduct={setSelectedProduct}
@@ -84,6 +92,7 @@ export function App() {
           products={products}
           categories={categories}
           pouchProducts={pouchProducts}
+          loading={loading}
           itemCount={totals.totalQuantity}
           getItemQuantity={getItemQuantity}
           onAddItem={addItem}

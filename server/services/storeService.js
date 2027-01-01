@@ -555,9 +555,13 @@ export function upsertProduct(productInput, existingId = null) {
     : [];
   const primaryImage =
     rawImages[0] ||
-    String(productInput.image || '/assets/products/rosario-azul.jpg').trim();
+    String(productInput.image || '').trim();
   const normalizedImages =
-    rawImages.length > 0 ? Array.from(new Set(rawImages)) : [primaryImage];
+    rawImages.length > 0
+      ? Array.from(new Set(rawImages))
+      : primaryImage
+        ? [primaryImage]
+        : [];
 
   const normalizedCustomImages = Array.isArray(productInput.customizationImages)
     ? productInput.customizationImages

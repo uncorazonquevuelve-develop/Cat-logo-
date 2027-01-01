@@ -1,4 +1,5 @@
 import { resolvePublicUrl } from '../config/assets';
+import { BRAND_CONFIG } from '../config/brand';
 import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
 
@@ -69,12 +70,22 @@ export function ProductCard({
         onClick={() => onInspect(product)}
         aria-label={`Ver detalle de ${product.name}`}
       >
-        <img
-          src={resolvePublicUrl(coverImage)}
-          alt={product.name}
-          className="product-card__image"
-          loading="lazy"
-        />
+        {coverImage ? (
+          <img
+            src={resolvePublicUrl(coverImage)}
+            alt={product.name}
+            className="product-card__image"
+            loading="lazy"
+          />
+        ) : (
+          <div className="media-placeholder media-placeholder--fill">
+            <img
+              src={resolvePublicUrl(BRAND_CONFIG.logo.monogramDark)}
+              alt={product.name}
+              className="media-placeholder__mark"
+            />
+          </div>
+        )}
         <div className="product-card__badges">
           <span
             className={`status-badge ${
@@ -110,8 +121,6 @@ export function ProductCard({
           </button>
           <span className="product-card__price">{priceDisplay}</span>
         </div>
-
-        <p className="product-card__code">{product.code}</p>
 
         <p className="product-card__desc">{product.description}</p>
 

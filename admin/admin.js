@@ -191,8 +191,8 @@ async function loadAllData() {
   state.inquiryStatuses = inquiriesRes.statuses || [];
   state.telegram = telegram;
   state.draftCategories = (catalog.categories || []).filter((c) => c.id !== 'todos');
-  state.heroImage = catalog.hero?.image || '/assets/products/hero-collection.jpg';
-  state.aboutImage = catalog.about?.image || '/assets/products/detalle-cajita.jpg';
+  state.heroImage = catalog.hero?.image || '';
+  state.aboutImage = catalog.about?.image || '';
 
   updateSidebarBadges();
   renderDashboard();
@@ -286,7 +286,7 @@ function renderDashboard() {
             const pct = Math.round((item.units / maxUnits) * 100);
             return `
               <div class="rank-item">
-                <img src="${escapeHtml(item.image || '/assets/products/rosario-azul.jpg')}" alt="${escapeHtml(item.name)}" class="rank-item__img" />
+                <img src="${escapeHtml(item.image || '/assets/brand/ucqv-monogram-dark.png')}" alt="${escapeHtml(item.name)}" class="rank-item__img" />
                 <div>
                   <strong>${escapeHtml(item.name)}</strong>
                   <div class="muted small">${item.ordersCount} ${item.ordersCount === 1 ? 'pedido' : 'pedidos'} · ${formatMXN(item.subtotal)}</div>
@@ -1089,7 +1089,7 @@ function renderVariantsEditor() {
 
   wrap.innerHTML = state.draftVariants
     .map((v, idx) => {
-      const thumb = v.image || state.draftProductImages[0] || '/assets/products/rosario-azul.jpg';
+      const thumb = v.image || state.draftProductImages[0] || '/assets/brand/ucqv-monogram-dark.png';
       const isOut = !v.available || (Number(v.stock) || 0) === 0;
       return `
         <div class="variant-row" data-v-index="${idx}">
@@ -1427,13 +1427,13 @@ function renderSiteEditor() {
     .join('');
 
   const hero = state.catalog.hero || {};
-  document.getElementById('hero-preview').src = state.heroImage;
+  document.getElementById('hero-preview').src = state.heroImage || '/assets/brand/ucqv-monogram-dark.png';
   document.getElementById('hero-subtitle-input').value = hero.subtitle || '';
   document.getElementById('hero-lead-input').value = hero.lead || '';
   document.getElementById('hero-phrase-input').value = hero.quietPhrase || '';
 
   const about = state.catalog.about || {};
-  document.getElementById('about-preview').src = state.aboutImage;
+  document.getElementById('about-preview').src = state.aboutImage || '/assets/brand/ucqv-monogram-dark.png';
   document.getElementById('about-eyebrow-input').value = about.eyebrow || '';
   document.getElementById('about-title-input').value = about.title || '';
   document.getElementById('about-lead-input').value = about.lead || '';
@@ -1483,7 +1483,7 @@ function openEventModal(ev = null) {
   document.getElementById('evt-visible').checked = ev ? ev.visible !== false : true;
   document.getElementById('evt-image-url').value = ev?.image || '';
   document.getElementById('evt-image-preview').src =
-    ev?.image || '/assets/products/hero-collection.jpg';
+    ev?.image || '/assets/brand/ucqv-monogram-dark.png';
   document.getElementById('delete-event-btn').classList.toggle('hidden', isNew);
   document.getElementById('event-modal').classList.remove('hidden');
 }
@@ -1592,7 +1592,7 @@ function bindEvents() {
       name,
       price,
       quantity: qty,
-      image: '/assets/products/detalle-cajita.jpg',
+      image: '/assets/brand/ucqv-monogram-dark.png',
     });
     document.getElementById('mo-custom-name').value = '';
     document.getElementById('mo-custom-price').value = '';
@@ -2080,10 +2080,7 @@ function bindEvents() {
     const id = document.getElementById('prod-id').value;
     const stock = Math.max(0, Number.parseInt(document.getElementById('prod-stock').value, 10) || 0);
     const isCustomizable = document.getElementById('prod-customizable').checked;
-    const images =
-      state.draftProductImages.length > 0
-        ? state.draftProductImages
-        : ['/assets/products/rosario-azul.jpg'];
+    const images = state.draftProductImages.filter(Boolean);
 
     const hasVariants = document.getElementById('prod-has-variants').checked;
     const cleanedVariants = hasVariants

@@ -513,7 +513,7 @@ export function OrderDrawer({
                   return (
                     <article key={itemKey} className="order-item">
                       <img
-                        src={resolvePublicUrl(item.image)}
+                        src={resolvePublicUrl(item.image || BRAND_CONFIG.logo.monogramDark)}
                         alt={item.name}
                         className="order-item__thumb"
                       />
@@ -526,8 +526,7 @@ export function OrderDrawer({
                         </div>
 
                         <p className="order-item__unit">
-                          {item.quantity} × {formatCurrency(item.price)} ·{' '}
-                          {item.code}
+                          {item.quantity} × {formatCurrency(item.price)}
                         </p>
 
                         {item.variantChoice?.name && (

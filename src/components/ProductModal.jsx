@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resolvePublicUrl } from '../config/assets';
+import { BRAND_CONFIG } from '../config/brand';
 import { getProductCoverImage } from '../config/pouchHelper';
 import { formatCurrency } from '../services/orderService';
 
@@ -195,10 +196,20 @@ export function ProductModal({
         <div className="product-modal__grid">
           <div className="product-modal__gallery">
             <div className="product-modal__media">
-              <img
-                src={resolvePublicUrl(activePhoto)}
-                alt={`${product.name} — foto ${activePhotoIndex + 1}`}
-              />
+              {activePhoto ? (
+                <img
+                  src={resolvePublicUrl(activePhoto)}
+                  alt={`${product.name} — foto ${activePhotoIndex + 1}`}
+                />
+              ) : (
+                <div className="media-placeholder media-placeholder--fill">
+                  <img
+                    src={resolvePublicUrl(BRAND_CONFIG.logo.monogramDark)}
+                    alt={product.name}
+                    className="media-placeholder__mark"
+                  />
+                </div>
+              )}
 
               {gallery.length > 1 && (
                 <>
@@ -255,7 +266,6 @@ export function ProductModal({
           </div>
 
           <div className="product-modal__content">
-            <p className="product-modal__code">{product.code}</p>
             <h2 id="product-modal-title" className="product-modal__title">
               {product.name}
             </h2>
