@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./admin.css?v=20270101b" />
+    <link rel="stylesheet" href="./admin.css?v=20270101c" />
   </head>
   <body>
     <!-- Pantalla de PIN opcional (solo si se configuró ADMIN_PASSWORD en .env) -->
@@ -409,9 +409,10 @@
                 <span id="tg-status-pill" class="pill">Sin configurar</span>
               </div>
               <p class="muted">
-                Recibe un mensaje inmediato en tu Telegram cada vez que alguien genere o edite
-                un pedido, con su folio, productos, teléfono, correo e Instagram (así puedes
-                contactarla aunque olvide enviarte el DM).
+                Tu asistente privado de UCQV en Telegram: recibe avisos de nuevos pedidos con
+                botones para cambiar estatus o descontar stock, consúltale disponibilidad, entregas
+                y eventos, modifica stock o precios por chat y recibe recordatorios automáticos
+                <strong>2 días antes y 1 día antes</strong>.
               </p>
 
               <div class="form-stack" style="margin-top: 16px">
@@ -443,17 +444,28 @@
 
                 <label class="checkbox-row">
                   <input id="tg-enabled-input" type="checkbox" checked />
-                  <span>Activar avisos automáticos de pedidos nuevos y editados</span>
+                  <span>Activar avisos automáticos, recordatorios (1–2 días antes) y asistente interactivo</span>
                 </label>
               </div>
 
-              <div class="card__actions card__actions--row">
+              <div class="card__actions card__actions--row" style="flex-wrap:wrap;">
                 <button type="button" id="tg-save-btn" class="btn btn--primary">
-                  Guardar configuración
+                  Guardar y activar bot
                 </button>
                 <button type="button" id="tg-test-btn" class="btn btn--outline">
                   Enviar mensaje de prueba
                 </button>
+                <button type="button" id="tg-reminders-btn" class="btn btn--outline">
+                  Revisar recordatorios ahora
+                </button>
+              </div>
+
+              <div id="tg-cron-box" class="manual-box hidden" style="margin-top: 16px;">
+                <p class="order-card__section-title" style="margin:0 0 6px;">Recordatorios puntuales cada mañana (opcional)</p>
+                <p class="muted small" style="margin:0 0 8px;">
+                  El servidor revisa recordatorios automáticamente cuando está despierto. Si quieres que te avise puntual todos los días a las 9:00 am aunque Render se haya dormido, pega este enlace en <strong>cron-job.org</strong> (gratis):
+                </p>
+                <input id="tg-cron-url" type="text" class="input" readonly style="font-size:0.75rem;" />
               </div>
             </div>
 
@@ -985,6 +997,6 @@
       </div>
     </div>
 
-    <script src="./admin.js?v=20270101b"></script>
+    <script src="./admin.js?v=20270101c"></script>
   </body>
 </html>

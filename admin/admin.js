@@ -1920,6 +1920,17 @@ function renderTelegram() {
     : 'Aún no has guardado un token de bot.';
   document.getElementById('tg-chatid-input').value = t.chatId || '';
   document.getElementById('tg-enabled-input').checked = t.enabled !== false;
+
+  const cronBox = document.getElementById('tg-cron-box');
+  const cronInput = document.getElementById('tg-cron-url');
+  if (cronBox && cronInput) {
+    if (t.cronRemindersUrl && t.configured) {
+      cronInput.value = t.cronRemindersUrl;
+      cronBox.classList.remove('hidden');
+    } else {
+      cronBox.classList.add('hidden');
+    }
+  }
 }
 
 // ============================================================================
@@ -2873,13 +2884,35 @@ function bindEvents() {
     const payload = { chatId, enabled };
     if (botToken) payload.botToken = botToken;
 
-    state.telegram = await api('/api/admin/telegram', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-    state.dirtySections.delete('telegram');
-    renderTelegram();
-    showToast('Configuración de Telegram guardada');
+    try {
+      const saved = await api('/api/admin/telegram', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      state.telegram = saved;
+      state.dirtySections.delete('telegram');
+      renderTelegram();
+      if (saved.webhookSync?.webhookRegistered) {
+        showToast('Bot guardado y asistente interactivo activado en Telegram ✓');
+      } else {
+        showToast('Configuración de Telegram guardada en Supabase ✓');
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('tg-reminders-btn').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/admin/telegram/check-reminders', { method: 'POST' });
+      showToast(
+        res.sentCount > 0
+          ? `Se enviaron ${res.sentCount} recordatorio(s) a tu Telegram 🤍`
+          : 'Todo al día: no hay recordatorios nuevos pendientes para hoy.'
+      );
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   document.getElementById('tg-test-btn').addEventListener('click', async () => {

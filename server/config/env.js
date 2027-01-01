@@ -88,4 +88,13 @@ export const SERVER_CONFIG = {
     process.env.PUBLIC_CATALOG_URL ||
     'https://uncorazonquevuelve-develop.github.io/Cat-logo-/'
   ).trim(),
+  publicBackendUrl: (
+    process.env.RENDER_EXTERNAL_URL ||
+    process.env.PUBLIC_BACKEND_URL ||
+    (isProduction ? 'https://ucqv-backend.onrender.com' : '')
+  )
+    .trim()
+    .replace(/\/+$/, ''),
+  cronSecret: (process.env.CRON_SECRET || '').trim(),
+  timeZone: (process.env.UCQV_TIMEZONE || 'America/Mexico_City').trim(),
 };

@@ -37,12 +37,19 @@ import {
 } from './services/persistenceService.js';
 import {
   detectLatestChatId,
+  getCronReminderKey,
   getTelegramStatus,
+  getTelegramWebhookSecret,
   saveTelegramSettings,
   sendInquiryAlert,
   sendOrderAlert,
   sendTelegramTest,
+  syncTelegramWebhookAndCommands,
 } from './services/telegramService.js';
+import {
+  checkAndSendScheduledReminders,
+  handleTelegramWebhookUpdate,
+} from './services/telegramBotService.js';
 import { ORDER_STATUSES } from '../src/data/orderStatuses.js';
 
 const ADMIN_DIR = path.join(ROOT_DIR, 'admin');
@@ -184,6 +191,37 @@ export function createAdminServer() {
           service: 'ucqv-backend',
           cloud: getCloudHealth(),
         });
+      }
+
+      // Webhook interactivo de Telegram (protegido con secret_token derivado del bot)
+      if (method === 'POST' && pathname === '/api/telegram/webhook') {
+        await ensureCloudLoaded();
+        const expectedSecret = getTelegramWebhookSecret();
+        const receivedSecret = String(
+          req.headers['x-telegram-bot-api-secret-token'] || ''
+        ).trim();
+        if (expectedSecret && receivedSecret !== expectedSecret) {
+          return sendJson(res, 403, { error: 'Token de webhook inválido.' });
+        }
+        const update = await readJsonBody(req);
+        try {
+          await handleTelegramWebhookUpdate(update);
+        } catch (botErr) {
+          console.error('[UCQV Telegram Bot]', botErr.message || botErr);
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
+      // Endpoint ligero para recordatorios diarios automáticos (2 días y 1 día antes)
+      if (method === 'GET' && pathname === '/api/cron/reminders') {
+        await ensureCloudLoaded();
+        const expectedKey = getCronReminderKey();
+        const providedKey = String(url.searchParams.get('key') || '').trim();
+        if (!expectedKey || providedKey !== expectedKey) {
+          return sendJson(res, 403, { error: 'Clave de recordatorios inválida.' });
+        }
+        const result = await checkAndSendScheduledReminders();
+        return sendJson(res, 200, { ok: true, ...result });
       }
 
       if (method === 'GET' && pathname === '/api/catalog') {
@@ -460,7 +498,21 @@ export function createAdminServer() {
         if (method === 'PUT' && pathname === '/api/admin/telegram') {
           const body = await readJsonBody(req);
           const status = saveTelegramSettings(body);
-          return sendJson(res, 200, status);
+          await flushCloudPersistence();
+          const webhookSync = status.hasToken
+            ? await syncTelegramWebhookAndCommands()
+            : { ok: false, webhookRegistered: false };
+          return sendJson(res, 200, { ...status, webhookSync });
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/telegram/sync-webhook') {
+          const syncRes = await syncTelegramWebhookAndCommands();
+          return sendJson(res, syncRes.ok ? 200 : 400, syncRes);
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/telegram/check-reminders') {
+          const remRes = await checkAndSendScheduledReminders();
+          return sendJson(res, 200, { ok: true, ...remRes });
         }
 
         if (method === 'POST' && pathname === '/api/admin/telegram/detect-chat') {
@@ -533,6 +585,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT_DIR, 
       }
       console.log(`  ➜ API catálogo:  http://localhost:${SERVER_CONFIG.port}/api/catalog`);
       console.log('');
+
+      // Sincronizar webhook/comandos de Telegram y revisar recordatorios (2 días y 1 día antes)
+      const tg = getTelegramStatus();
+      if (tg.hasToken) {
+        syncTelegramWebhookAndCommands().catch(() => {});
+      }
+      if (tg.configured && tg.enabled) {
+        setTimeout(() => {
+          checkAndSendScheduledReminders().catch(() => {});
+        }, 8000);
+        setInterval(() => {
+          checkAndSendScheduledReminders().catch(() => {});
+        }, 30 * 60 * 1000);
+      }
     });
   });
 }

@@ -69,6 +69,12 @@ function buildInitialStore() {
     },
     inquiries: [],
     orders: [],
+    sentReminders: {},
+    telegramSettings: {
+      botToken: '',
+      chatId: '',
+      enabled: true,
+    },
   };
 }
 
@@ -1024,6 +1030,289 @@ export function updateSiteContent({ hero, about, events, specialOrders }) {
     events: store.events,
     specialOrders: store.specialOrders,
   };
+}
+
+export function getStoreTelegramSettings() {
+  const store = readStore();
+  const cfg = store.telegramSettings || {};
+  return {
+    botToken: String(cfg.botToken || '').trim(),
+    chatId: String(cfg.chatId || '').trim(),
+    enabled: cfg.enabled !== false,
+  };
+}
+
+export function saveStoreTelegramSettings({ botToken, chatId, enabled }) {
+  const store = readStore();
+  const current = store.telegramSettings || { botToken: '', chatId: '', enabled: true };
+  store.telegramSettings = {
+    botToken:
+      botToken !== undefined ? String(botToken).trim() : String(current.botToken || '').trim(),
+    chatId:
+      chatId !== undefined ? String(chatId).trim() : String(current.chatId || '').trim(),
+    enabled: enabled !== undefined ? Boolean(enabled) : current.enabled !== false,
+  };
+  writeStore(store);
+  return store.telegramSettings;
+}
+
+function normalizeSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function findProductsByQuery(query) {
+  const q = normalizeSearchText(query);
+  if (!q) return [];
+  const store = readStore();
+  const all = getSortedProducts(store, { includeHidden: true });
+
+  // Priorizar coincidencia exacta de código
+  const exactCode = all.filter((p) => normalizeSearchText(p.code) === q);
+  if (exactCode.length > 0) return exactCode;
+
+  // Luego coincidencia exacta de nombre
+  const exactName = all.filter((p) => normalizeSearchText(p.name) === q);
+  if (exactName.length > 0) return exactName;
+
+  // Luego búsqueda parcial en código, nombre o categoría
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return all.filter((p) => {
+    const haystack = normalizeSearchText(`${p.code} ${p.name} ${p.category}`);
+    return tokens.every((tok) => haystack.includes(tok));
+  });
+}
+
+function recomputeProductAvailability(product) {
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const hasVariants = variants.length > 0;
+  const customImages = Array.isArray(product.customizationImages)
+    ? product.customizationImages
+    : [];
+  const hasInStockCustom =
+    Boolean(product.customizable) &&
+    customImages.some((c) => c && c.inStock && (Number(c.stock) || 0) > 0);
+
+  if (hasVariants) {
+    product.stock = variants.reduce((sum, v) => sum + Math.max(0, Number(v.stock) || 0), 0);
+    const anyVarAvail = variants.some((v) => v.available !== false && (Number(v.stock) || 0) > 0);
+    product.available = anyVarAvail || hasInStockCustom || Boolean(product.allowMadeToOrder);
+  } else {
+    product.stock = Math.max(0, Number.parseInt(product.stock, 10) || 0);
+    product.available =
+      product.stock > 0 || hasInStockCustom || Boolean(product.allowMadeToOrder);
+  }
+
+  if (!product.available) {
+    product.availabilityLabel = 'Agotado';
+  } else if (product.stock === 0 && !hasInStockCustom && product.allowMadeToOrder) {
+    product.availabilityLabel = 'Sobre pedido';
+  } else if (
+    !product.availabilityLabel ||
+    product.availabilityLabel.toLowerCase() === 'agotado' ||
+    product.availabilityLabel.toLowerCase() === 'sobre pedido'
+  ) {
+    product.availabilityLabel = 'Disponible';
+  }
+}
+
+/**
+ * Descuenta el inventario del sistema para todos los productos incluidos en un pedido.
+ * Evita descontar dos veces usando la marca `order.stockDeducted`.
+ */
+export function deductStockForOrder(rawFolio) {
+  const folio = normalizeFolioInput(rawFolio);
+  const store = readStore();
+  const idx = (store.orders || []).findIndex(
+    (o) => String(o.folio || '').toUpperCase() === folio
+  );
+  if (idx === -1) {
+    return { ok: false, error: `No encontré el pedido #${folio}.` };
+  }
+
+  const order = store.orders[idx];
+  if (order.stockDeducted) {
+    return {
+      ok: false,
+      alreadyDeducted: true,
+      order,
+      error: `El stock del pedido #${order.folio} ya había sido descontado anteriormente.`,
+    };
+  }
+
+  const changes = [];
+  const skipped = [];
+
+  for (const item of order.items || []) {
+    const qty = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+    const prod = (store.products || []).find(
+      (p) =>
+        (item.id && p.id === item.id) ||
+        (item.code &&
+          normalizeSearchText(item.code) !== 'personalizado' &&
+          normalizeSearchText(p.code) === normalizeSearchText(item.code))
+    );
+
+    if (!prod) {
+      skipped.push(`${item.name} (producto personalizado o ya no existe en catálogo)`);
+      continue;
+    }
+
+    // 1. Si eligió variante/modelo específico
+    if (item.variantChoice && Array.isArray(prod.variants) && prod.variants.length > 0) {
+      const variant = prod.variants.find(
+        (v) =>
+          (item.variantChoice.id && v.id === item.variantChoice.id) ||
+          normalizeSearchText(v.name) === normalizeSearchText(item.variantChoice.name)
+      );
+      if (variant) {
+        const before = Math.max(0, Number(variant.stock) || 0);
+        const after = Math.max(0, before - qty);
+        variant.stock = after;
+        variant.available = after > 0;
+        recomputeProductAvailability(prod);
+        changes.push(`${prod.name} (${variant.name}): ${before} → ${after}`);
+        continue;
+      }
+    }
+
+    // 2. Si eligió una foto de personalización en stock tal cual
+    if (
+      item.customSelection?.mode === 'in_stock_photo' &&
+      Array.isArray(prod.customizationImages) &&
+      prod.customizationImages.length > 0
+    ) {
+      const refPhoto = prod.customizationImages.find(
+        (c) =>
+          (item.customSelection.referenceImage && c.url === item.customSelection.referenceImage) ||
+          (item.customSelection.referenceLabel &&
+            normalizeSearchText(c.label) === normalizeSearchText(item.customSelection.referenceLabel))
+      );
+      if (refPhoto && refPhoto.inStock) {
+        const before = Math.max(0, Number(refPhoto.stock) || 0);
+        const after = Math.max(0, before - qty);
+        refPhoto.stock = after;
+        refPhoto.inStock = after > 0;
+        recomputeProductAvailability(prod);
+        changes.push(
+          `${prod.name} (diseño ${refPhoto.label || 'en stock'}): ${before} → ${after}`
+        );
+        continue;
+      }
+    }
+
+    // 3. Si fue pieza personalizada sobre pedido y no había stock físico
+    const before = Math.max(0, Number(prod.stock) || 0);
+    if (item.customSelection?.madeToOrder && before === 0) {
+      skipped.push(`${prod.name} (sobre pedido · stock ya en 0)`);
+      continue;
+    }
+
+    // 4. Descuento estándar de stock
+    const after = Math.max(0, before - qty);
+    prod.stock = after;
+    recomputeProductAvailability(prod);
+    changes.push(`${prod.name} (${prod.code}): ${before} → ${after}`);
+  }
+
+  order.stockDeducted = true;
+  order.stockDeductedAt = new Date().toISOString();
+  order.updatedAt = order.stockDeductedAt;
+  store.orders[idx] = order;
+  writeStore(store);
+
+  return { ok: true, order, changes, skipped };
+}
+
+/**
+ * Ajusta stock, precio o disponibilidad de un producto por código o nombre (usado desde Telegram).
+ */
+export function updateProductQuickByQuery(query, { delta, setStock, setPrice, setAvailable } = {}) {
+  const matches = findProductsByQuery(query);
+  if (matches.length === 0) {
+    return { ok: false, error: `No encontré ningún producto que coincida con "${query}".` };
+  }
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      ambiguous: true,
+      matches: matches.slice(0, 6),
+      error: `Encontré ${matches.length} productos parecidos. Indica el código exacto (ej. ${matches[0].code}).`,
+    };
+  }
+
+  const targetId = matches[0].id;
+  const store = readStore();
+  const idx = (store.products || []).findIndex((p) => p.id === targetId);
+  if (idx === -1) return { ok: false, error: 'Producto no encontrado.' };
+
+  const prod = store.products[idx];
+  const prevStock = Number(prod.stock) || 0;
+  const prevPrice = Number(prod.price) || 0;
+
+  if (typeof setPrice === 'number' && Number.isFinite(setPrice) && setPrice >= 0) {
+    prod.price = Math.round(setPrice);
+  }
+  if (typeof delta === 'number' && Number.isFinite(delta)) {
+    prod.stock = Math.max(0, prevStock + Math.trunc(delta));
+    recomputeProductAvailability(prod);
+  } else if (typeof setStock === 'number' && Number.isFinite(setStock)) {
+    prod.stock = Math.max(0, Math.trunc(setStock));
+    recomputeProductAvailability(prod);
+  }
+  if (typeof setAvailable === 'boolean') {
+    prod.available = setAvailable;
+    prod.availabilityLabel = setAvailable
+      ? prod.stock > 0
+        ? 'Disponible'
+        : prod.allowMadeToOrder
+          ? 'Sobre pedido'
+          : 'Disponible'
+      : 'Agotado';
+  }
+
+  store.products[idx] = prod;
+  writeStore(store);
+
+  return {
+    ok: true,
+    product: prod,
+    prevStock,
+    prevPrice,
+  };
+}
+
+export function getSentReminders() {
+  const store = readStore();
+  return store.sentReminders && typeof store.sentReminders === 'object'
+    ? store.sentReminders
+    : {};
+}
+
+export function markRemindersSent(keys = []) {
+  if (!Array.isArray(keys) || keys.length === 0) return;
+  const store = readStore();
+  const map =
+    store.sentReminders && typeof store.sentReminders === 'object'
+      ? { ...store.sentReminders }
+      : {};
+  const nowIso = new Date().toISOString();
+  const cutoff = Date.now() - 45 * 24 * 60 * 60 * 1000;
+
+  for (const [k, ts] of Object.entries(map)) {
+    const t = Date.parse(ts);
+    if (Number.isFinite(t) && t < cutoff) {
+      delete map[k];
+    }
+  }
+  for (const key of keys) {
+    map[key] = nowIso;
+  }
+  store.sentReminders = map;
+  writeStore(store);
 }
 
 export function getDashboardStats() {
