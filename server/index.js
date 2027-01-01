@@ -17,6 +17,7 @@ import {
   deleteUpcomingEvent,
   ensureCloudLoaded,
   flushCloudPersistence,
+  getAdminCatalog,
   getDashboardStats,
   getPublicCatalog,
   getPublicOrderTracking,
@@ -341,12 +342,7 @@ export function createAdminServer() {
 
         if (method === 'GET' && pathname === '/api/admin/catalog') {
           await ensureCloudLoaded();
-          const store = readStore();
-          return sendJson(res, 200, {
-            ...getPublicCatalog(),
-            products: store.products || [],
-            upcomingEvents: store.upcomingEvents || [],
-          });
+          return sendJson(res, 200, getAdminCatalog());
         }
 
         if (method === 'POST' && pathname === '/api/admin/products/bulk') {

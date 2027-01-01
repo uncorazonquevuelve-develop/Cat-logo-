@@ -3,6 +3,7 @@ import { resolvePublicUrl } from '../config/assets';
 import { BRAND_CONFIG } from '../config/brand';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/categories';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/products';
+import { sortProductsBySalesAndCode } from '../utils/productSort';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const CATALOG_CACHE_KEY = 'ucqv_catalog_cache_v2';
@@ -73,9 +74,11 @@ function mergeCatalogPayload(payload) {
   };
 
   return {
-    products: Array.isArray(payload.products)
-      ? payload.products.map(sanitizeProduct)
-      : DEFAULT_PRODUCTS,
+    products: sortProductsBySalesAndCode(
+      Array.isArray(payload.products)
+        ? payload.products.map(sanitizeProduct)
+        : DEFAULT_PRODUCTS
+    ),
     categories:
       Array.isArray(payload.categories) && payload.categories.length > 0
         ? payload.categories

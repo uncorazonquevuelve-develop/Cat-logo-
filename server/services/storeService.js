@@ -5,6 +5,7 @@ import { PRODUCTS as DEFAULT_PRODUCTS } from '../../src/data/products.js';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../../src/data/categories.js';
 import { BRAND_CONFIG } from '../../src/config/brand.js';
 import { ORDER_STATUSES, ORDER_STATUS_KEYS } from '../../src/data/orderStatuses.js';
+import { compareProductsBySalesAndCode } from '../../src/utils/productSort.js';
 import {
   getCloudHealth,
   isSupabaseConfigured,
@@ -164,13 +165,90 @@ export function writeStore(store) {
   }
 }
 
+function normalizeCodeKey(code) {
+  return String(code || '').trim().toUpperCase();
+}
+
+/**
+ * Calcula cuántas unidades confirmadas/vendidas acumula cada producto del catálogo.
+ * Cuenta únicamente pedidos con estatus de venta confirmada (pagado parcialmente,
+ * pagado, en preparación, enviado o entregado) para que notas abandonadas no alteren el orden.
+ */
+export function computeConfirmedProductSales(products = [], orders = []) {
+  const salesByProductId = new Map();
+  const idByCode = new Map();
+
+  for (const product of Array.isArray(products) ? products : []) {
+    if (!product?.id) continue;
+    salesByProductId.set(product.id, 0);
+    const normCode = normalizeCodeKey(product.code);
+    if (normCode && !idByCode.has(normCode)) {
+      idByCode.set(normCode, product.id);
+    }
+  }
+
+  for (const order of Array.isArray(orders) ? orders : []) {
+    if (!REVENUE_STATUSES.has(order?.status)) continue;
+
+    for (const item of Array.isArray(order.items) ? order.items : []) {
+      const qty = Math.max(0, Number(item?.quantity) || 0);
+      if (qty <= 0) continue;
+
+      let matchedId = null;
+      if (item.id && salesByProductId.has(item.id)) {
+        matchedId = item.id;
+      } else {
+        const normCode = normalizeCodeKey(item.code);
+        if (normCode && normCode !== 'PERSONALIZADO' && idByCode.has(normCode)) {
+          matchedId = idByCode.get(normCode);
+        }
+      }
+
+      if (matchedId) {
+        salesByProductId.set(matchedId, (salesByProductId.get(matchedId) || 0) + qty);
+      }
+
+      // Si el pedido incluyó un monedero adicional de pago, también cuenta como venta de ese monedero
+      if (
+        item.pouchChoice?.id &&
+        !item.pouchChoice.included &&
+        salesByProductId.has(item.pouchChoice.id)
+      ) {
+        salesByProductId.set(
+          item.pouchChoice.id,
+          (salesByProductId.get(item.pouchChoice.id) || 0) + qty
+        );
+      }
+    }
+  }
+
+  return salesByProductId;
+}
+
+/**
+ * Devuelve los productos enriquecidos con `salesCount` y ordenados:
+ * primero los más vendidos confirmados, y en empate por código interno ascendente.
+ */
+export function getSortedProducts(store, { includeHidden = false } = {}) {
+  const allProducts = Array.isArray(store?.products) ? store.products : [];
+  const salesMap = computeConfirmedProductSales(allProducts, store?.orders || []);
+
+  const enriched = allProducts
+    .filter((p) => includeHidden || !p.hiddenFromCatalog)
+    .map((p) => ({
+      ...p,
+      salesCount: salesMap.get(p.id) || 0,
+    }));
+
+  return enriched.sort(compareProductsBySalesAndCode);
+}
+
 /**
  * Genera el snapshot público (`public/catalog-data.json`) SOLO con productos,
  * categorías, portada, Nosotros y Eventos — NUNCA incluye pedidos ni secretos.
  */
 export function syncPublicCatalogSnapshot(store) {
-  const visibleProducts = (Array.isArray(store.products) ? store.products : [])
-    .filter((p) => !p.hiddenFromCatalog);
+  const visibleProducts = getSortedProducts(store, { includeHidden: false });
   const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
     .filter((ev) => ev.visible !== false);
   const publicPayload = {
@@ -192,8 +270,7 @@ export function syncPublicCatalogSnapshot(store) {
 
 export function getPublicCatalog() {
   const store = readStore();
-  const visibleProducts = (Array.isArray(store.products) ? store.products : [])
-    .filter((p) => !p.hiddenFromCatalog);
+  const visibleProducts = getSortedProducts(store, { includeHidden: false });
   const visibleEvents = (Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [])
     .filter((ev) => ev.visible !== false);
   return {
@@ -204,6 +281,15 @@ export function getPublicCatalog() {
     events: store.events,
     upcomingEvents: visibleEvents,
     specialOrders: store.specialOrders || BRAND_CONFIG.specialOrders,
+  };
+}
+
+export function getAdminCatalog() {
+  const store = readStore();
+  return {
+    ...getPublicCatalog(),
+    products: getSortedProducts(store, { includeHidden: true }),
+    upcomingEvents: Array.isArray(store.upcomingEvents) ? store.upcomingEvents : [],
   };
 }
 

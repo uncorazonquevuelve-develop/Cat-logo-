@@ -867,7 +867,8 @@ function openManualOrderModal(prefillDeliveryDate = '') {
   document.getElementById('manual-order-form').reset();
 
   const prodSelect = document.getElementById('mo-product-select');
-  prodSelect.innerHTML = (state.catalog.products || [])
+  prodSelect.innerHTML = [...(state.catalog.products || [])]
+    .sort(compareAdminProducts)
     .map(
       (p) =>
         `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.code)}) — ${formatMXN(p.price)}</option>`
@@ -931,6 +932,25 @@ function renderManualOrderItems() {
 // RENDER: PRODUCTOS Y STOCK
 // ============================================================================
 
+function compareAdminProducts(a, b) {
+  const salesDiff = (Number(b?.salesCount) || 0) - (Number(a?.salesCount) || 0);
+  if (salesDiff !== 0) return salesDiff;
+  const codeA = String(a?.code || '').trim();
+  const codeB = String(b?.code || '').trim();
+  if (codeA && codeB) {
+    const codeDiff = codeA.localeCompare(codeB, 'es', {
+      numeric: true,
+      sensitivity: 'base',
+    });
+    if (codeDiff !== 0) return codeDiff;
+  } else if (codeA || codeB) {
+    return codeA ? -1 : 1;
+  }
+  return String(a?.name || '').localeCompare(String(b?.name || ''), 'es', {
+    sensitivity: 'base',
+  });
+}
+
 function renderProductsFilters() {
   const select = document.getElementById('products-category-filter');
   const current = select.value || 'todos';
@@ -944,11 +964,13 @@ function renderProducts() {
   const query = (document.getElementById('products-search').value || '').trim().toLowerCase();
   const cat = document.getElementById('products-category-filter').value || 'todos';
 
-  const filtered = (state.catalog.products || []).filter((p) => {
-    if (cat !== 'todos' && p.category !== cat) return false;
-    if (!query) return true;
-    return `${p.name} ${p.code}`.toLowerCase().includes(query);
-  });
+  const filtered = [...(state.catalog.products || [])]
+    .sort(compareAdminProducts)
+    .filter((p) => {
+      if (cat !== 'todos' && p.category !== cat) return false;
+      if (!query) return true;
+      return `${p.name} ${p.code}`.toLowerCase().includes(query);
+    });
 
   const container = document.getElementById('products-list');
   if (filtered.length === 0) {
@@ -966,6 +988,7 @@ function renderProducts() {
       const customImgsCount = Array.isArray(p.customizationImages) ? p.customizationImages.length : 0;
       const variants = Array.isArray(p.variants) ? p.variants : [];
       const hasVariants = variants.length > 0;
+      const salesCount = Number(p.salesCount) || 0;
 
       return `
         <article class="prod-card" data-product-id="${escapeHtml(p.id)}">
@@ -976,6 +999,7 @@ function renderProducts() {
               <div class="muted small">${escapeHtml(p.code)} · ${escapeHtml(catLabel)}</div>
               <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
                 ${p.hiddenFromCatalog ? '<span class="pill pill--partial">Borrador (oculto)</span>' : ''}
+                ${salesCount > 0 ? `<span class="pill pill--paid">★ ${salesCount} ${salesCount === 1 ? 'vendido' : 'vendidos'}</span>` : ''}
                 <span class="pill ${statusClass}">
                   ${!p.available || stockNum === 0 ? 'Agotado' : `Stock: ${stockNum}`}
                 </span>
