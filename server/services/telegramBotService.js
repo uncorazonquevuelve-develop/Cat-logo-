@@ -189,7 +189,7 @@ function buildDeliveriesReport() {
 
   for (const o of store.orders || []) {
     if (o.status === ORDER_STATUS_KEYS.DELIVERED) continue;
-    if (o.productionDate) {
+    if (o.productionDate && !o.productionDone) {
       entries.push({ date: o.productionDate, kind: '🧶 Producción', order: o });
     }
     if (o.deliveryDate) {
@@ -488,7 +488,7 @@ export async function checkAndSendScheduledReminders({ forcePreview = false } = 
         date: order.customer.requestedDate,
       });
     }
-    if (order.productionDate) {
+    if (order.productionDate && !order.productionDone) {
       checks.push({ type: 'production', label: 'Fecha de producción', date: order.productionDate });
     }
 
@@ -912,6 +912,20 @@ async function handleAuthorizedTextMessage(rawText, chatId) {
     return reply(
       `✅ Pedido #${updated.folio} actualizado a: ${label}`,
       buildOrderActionKeyboard(updated)
+    );
+  }
+
+  // 5b. Marcar producción lista desde Telegram: /produccion_lista 5 | producción lista pedido 5
+  const prodDoneMatch =
+    text.match(/^\/produccion_lista\s+#?(?:ucqv-?)?(\d+)\s*$/i) ||
+    norm.match(/^(?:produccion\s+lista|lista\s+produccion|termin[eo]\s+produccion)\s+(?:del\s+)?(?:pedido\s+)?#?(?:ucqv-?)?(\d+)$/);
+  if (prodDoneMatch) {
+    const folio = normalizeFolioInput(prodDoneMatch[1]);
+    const updated = updateOrderAdmin(folio, { productionDone: true });
+    if (!updated) return reply(`No encontré el pedido #${folio}.`);
+    await flushCloudPersistence();
+    return reply(
+      `✓ ¡Súper! Marqué como lista la producción del pedido #${updated.folio}. Ya no aparecerá como atrasada ni en recordatorios de producción.`
     );
   }
 

@@ -561,9 +561,22 @@ body {
 }
 
 .cal-chip--prod {
-  background: var(--sage-soft);
-  color: var(--sage-deep);
-  border-left: 2px solid var(--sage-deep);
+  background: #ede6f3;
+  color: #4d3a5e;
+  border-left: 3px solid #7d6294;
+}
+
+.cal-chip--prod-done {
+  background: #e4ede0;
+  color: #4a6342;
+  border-left: 3px solid #6b8562;
+  opacity: 0.85;
+}
+
+.prod-done-toggle {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  color: var(--navy);
 }
 
 .cal-chip--delivery {

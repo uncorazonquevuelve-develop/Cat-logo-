@@ -683,6 +683,13 @@ function renderOrders() {
       const igClean = (order.customer?.instagram || '').replace(/^@/, '');
       const igHref = igClean ? `https://www.instagram.com/${encodeURIComponent(igClean)}/` : '';
 
+      const todayIso = getTodayIso();
+      const prodOverdue =
+        Boolean(order.productionDate) &&
+        !order.productionDone &&
+        order.status !== 'entregado' &&
+        order.productionDate < todayIso;
+
       return `
         <article class="order-card" data-folio="${escapeHtml(order.folio)}">
           <div class="order-card__head">
@@ -697,7 +704,12 @@ function renderOrders() {
                 }
                 ${
                   order.productionDate
-                    ? `<span class="cal-chip ${getCalendarChipClass(order.status)}">Producción: ${escapeHtml(formatShortDate(order.productionDate))}</span>`
+                    ? `<span class="cal-chip ${order.productionDone ? 'cal-chip--prod-done' : 'cal-chip--prod'}">${order.productionDone ? '✓ Producción lista' : '🧶 Producción'}: ${escapeHtml(formatShortDate(order.productionDate))}</span>`
+                    : ''
+                }
+                ${
+                  prodOverdue
+                    ? `<span class="pill pill--danger">Producción atrasada</span>`
                     : ''
                 }
                 ${
@@ -774,10 +786,14 @@ function renderOrders() {
 
           <!-- Programación de producción y entrega -->
           <div class="order-card__schedule-grid">
-            <label class="field">
+            <div class="field">
               <span>Fecha de producción</span>
               <input type="date" class="input js-order-prod-date" value="${escapeHtml(order.productionDate || '')}" />
-            </label>
+              <label class="checkbox-row prod-done-toggle">
+                <input type="checkbox" class="js-order-prod-done" ${order.productionDone ? 'checked' : ''} />
+                <span>${order.productionDone ? 'Producción lista ✓' : 'Marcar producción lista'}</span>
+              </label>
+            </div>
             <label class="field">
               <span>Fecha de entrega${!order.deliveryDate && order.customer?.requestedDate ? ` (pidió ${escapeHtml(formatShortDate(order.customer.requestedDate))})` : ''}</span>
               <input type="date" class="input js-order-delivery-date" value="${escapeHtml(order.deliveryDate || order.customer?.requestedDate || '')}" />
@@ -919,14 +935,23 @@ function renderCalendar() {
     const chipsHtml = events
       .slice(0, 3)
       .map((ev) => {
+        const isProdDone = ev.type === 'prod' && Boolean(ev.order.productionDone);
         const prefix =
           ev.type === 'prod'
-            ? 'Prod'
+            ? isProdDone
+              ? '✓ Prod'
+              : '🧶 Prod'
             : ev.type === 'requested'
               ? 'Solicitada'
               : 'Entrega';
+        const chipClass =
+          ev.type === 'prod'
+            ? isProdDone
+              ? 'cal-chip--prod-done'
+              : 'cal-chip--prod'
+            : getCalendarChipClass(ev.order.status);
         return `
-        <span class="cal-chip ${getCalendarChipClass(ev.order.status)}" title="${escapeHtml(getCalendarGroupLabel(ev.order.status))} · #${escapeHtml(ev.order.folio)}">
+        <span class="cal-chip ${chipClass}" title="${escapeHtml(isProdDone ? 'Producción lista' : getCalendarGroupLabel(ev.order.status))} · #${escapeHtml(ev.order.folio)}">
           ${prefix} · #${escapeHtml(ev.order.folio)}
         </span>
       `;
@@ -968,12 +993,21 @@ function renderCalendarDayDetail(eventsByDate) {
       const o = ev.order;
       const statusLabel = getLabel(state.statuses, o.status);
       const deliveryLabel = getLabel(state.deliveryMethods, o.deliveryMethod || 'por_confirmar');
+      const isProdDone = ev.type === 'prod' && Boolean(o.productionDone);
       const eventTitle =
         ev.type === 'prod'
-          ? 'Producción / Preparación'
+          ? isProdDone
+            ? '✓ Producción lista'
+            : '🧶 Producción / Preparación'
           : ev.type === 'requested'
             ? 'Fecha solicitada por clienta (por confirmar)'
             : `Entrega · ${deliveryLabel}`;
+      const eventChipClass =
+        ev.type === 'prod'
+          ? isProdDone
+            ? 'cal-chip--prod-done'
+            : 'cal-chip--prod'
+          : getCalendarChipClass(o.status);
       const igClean = (o.customer?.instagram || '').replace(/^@/, '');
       const igHref = igClean
         ? `https://www.instagram.com/${encodeURIComponent(igClean)}/`
@@ -981,7 +1015,7 @@ function renderCalendarDayDetail(eventsByDate) {
       return `
         <div class="cal-agenda-card" data-cal-folio="${escapeHtml(o.folio)}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-            <span class="cal-chip ${getCalendarChipClass(o.status)}">
+            <span class="cal-chip ${eventChipClass}">
               ${escapeHtml(eventTitle)}
             </span>
             <span class="pill ${getStatusPillClass(o.status)}">${escapeHtml(statusLabel)}</span>
@@ -1010,6 +1044,22 @@ function renderCalendarDayDetail(eventsByDate) {
           ${o.customer?.customization ? `<div class="small" style="margin-top:4px;"><strong>Personalización:</strong> ${escapeHtml(o.customer.customization)}</div>` : ''}
           ${o.customer?.notes ? `<div class="small" style="margin-top:4px;"><strong>Nota de la clienta:</strong> ${escapeHtml(o.customer.notes)}</div>` : ''}
           ${o.ownerNotes ? `<div class="small muted" style="margin-top:4px;"><strong>Nota interna UCQV:</strong> ${escapeHtml(o.ownerNotes)}</div>` : ''}
+          ${
+            ev.type === 'prod'
+              ? `<div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border-subtle);">
+                  <span class="small ${isProdDone ? 'muted' : ''}">
+                    ${isProdDone ? '✓ Producción terminada (ya no marca atraso)' : 'Producción pendiente de terminar'}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn ${isProdDone ? 'btn--outline' : 'btn--primary'} btn--sm js-cal-toggle-prod"
+                    data-next-done="${isProdDone ? 'false' : 'true'}"
+                  >
+                    ${isProdDone ? 'Marcar como pendiente' : '✓ Marcar producción lista'}
+                  </button>
+                </div>`
+              : ''
+          }
           <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
             <select class="input js-cal-status" style="padding:6px 8px; font-size:0.8rem;">
               ${state.statuses
@@ -1032,7 +1082,7 @@ function renderCalendarLists() {
 
   for (const order of state.orders) {
     if (order.status === 'entregado') continue;
-    if (order.productionDate) {
+    if (order.productionDate && !order.productionDone) {
       upcoming.push({ date: order.productionDate, type: 'prod', order });
     }
     if (order.deliveryDate) {
@@ -1053,14 +1103,18 @@ function renderCalendarLists() {
         const isPast = item.date < todayIso;
         const typeLabel =
           item.type === 'prod'
-            ? 'Producción'
+            ? '🧶 Producción'
             : item.type === 'requested'
               ? 'Solicitada'
               : 'Entrega';
+        const chipClass =
+          item.type === 'prod'
+            ? 'cal-chip--prod'
+            : getCalendarChipClass(item.order.status);
         return `
           <div class="status-row">
             <div>
-              <span class="cal-chip ${getCalendarChipClass(item.order.status)}">
+              <span class="cal-chip ${chipClass}">
                 ${typeLabel} · ${escapeHtml(formatShortDate(item.date))} · ${escapeHtml(getCalendarGroupLabel(item.order.status))}
               </span>
               ${isPast ? '<span class="pill pill--danger" style="margin-left:6px">Atrasado</span>' : ''}
@@ -1069,9 +1123,16 @@ function renderCalendarLists() {
                 <span class="muted small">(${item.order.totalQuantity} pzas)</span>
               </div>
             </div>
-            <button type="button" class="link-btn js-jump-date" data-date="${item.date}">
-              Ver día →
-            </button>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              ${
+                item.type === 'prod'
+                  ? `<button type="button" class="btn btn--outline btn--sm js-quick-prod-done" data-folio="${escapeHtml(item.order.folio)}">✓ Lista</button>`
+                  : ''
+              }
+              <button type="button" class="link-btn js-jump-date" data-date="${item.date}">
+                Ver día →
+              </button>
+            </div>
           </div>
         `;
       })
@@ -2125,9 +2186,30 @@ function bindEvents() {
   });
 
   document.getElementById('calendar-day-detail').addEventListener('click', async (e) => {
-    if (!e.target.classList.contains('js-cal-save-status')) return;
     const card = e.target.closest('.cal-agenda-card');
+    if (!card) return;
     const folio = card.dataset.calFolio;
+
+    if (e.target.classList.contains('js-cal-toggle-prod')) {
+      const nextDone = e.target.dataset.nextDone === 'true';
+      try {
+        await api(`/api/admin/orders/${encodeURIComponent(folio)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ productionDone: nextDone }),
+        });
+        await loadAllData();
+        showToast(
+          nextDone
+            ? `Producción de #${folio} marcada como lista ✓`
+            : `Producción de #${folio} marcada como pendiente`
+        );
+      } catch (err) {
+        showToast(err.message);
+      }
+      return;
+    }
+
+    if (!e.target.classList.contains('js-cal-save-status')) return;
     const status = card.querySelector('.js-cal-status').value;
     await api(`/api/admin/orders/${encodeURIComponent(folio)}`, {
       method: 'PATCH',
@@ -2137,7 +2219,21 @@ function bindEvents() {
     showToast(`Estado del pedido #${folio} actualizado`);
   });
 
-  document.getElementById('calendar-upcoming').addEventListener('click', (e) => {
+  document.getElementById('calendar-upcoming').addEventListener('click', async (e) => {
+    if (e.target.classList.contains('js-quick-prod-done')) {
+      const folio = e.target.dataset.folio;
+      try {
+        await api(`/api/admin/orders/${encodeURIComponent(folio)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ productionDone: true }),
+        });
+        await loadAllData();
+        showToast(`Producción de #${folio} marcada como lista ✓`);
+      } catch (err) {
+        showToast(err.message);
+      }
+      return;
+    }
     if (!e.target.classList.contains('js-jump-date')) return;
     const iso = e.target.dataset.date;
     const [y, m] = iso.split('-').map(Number);
@@ -2193,6 +2289,7 @@ function bindEvents() {
       const shippingRaw = card.querySelector('.js-order-shipping').value;
       const ownerNotes = card.querySelector('.js-order-notes').value;
       const productionDate = card.querySelector('.js-order-prod-date').value;
+      const productionDone = Boolean(card.querySelector('.js-order-prod-done')?.checked);
       const deliveryDate = card.querySelector('.js-order-delivery-date').value;
       const deliveryMethod = card.querySelector('.js-order-delivery-method').value;
       const deliveryTime = card.querySelector('.js-order-delivery-time').value;
@@ -2204,6 +2301,7 @@ function bindEvents() {
           shippingCost: shippingRaw === '' ? null : Number(shippingRaw),
           ownerNotes,
           productionDate,
+          productionDone,
           deliveryDate,
           deliveryMethod,
           deliveryTime,

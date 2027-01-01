@@ -220,7 +220,9 @@ export function buildTelegramOrderText(order, { isUpdate = false } = {}) {
     lines.push(`🗓️ Fecha deseada por clienta: ${order.customer.requestedDate}`);
   }
   if (order.productionDate) {
-    lines.push(`🧶 Producción programada: ${order.productionDate}`);
+    lines.push(
+      `🧶 Producción programada: ${order.productionDate}${order.productionDone ? ' (Lista ✓)' : ' (Pendiente)'}`
+    );
   }
   if (order.deliveryDate) {
     lines.push(

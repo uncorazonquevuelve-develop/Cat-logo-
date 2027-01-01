@@ -473,6 +473,8 @@ export function createOrUpdateOrder({
     shippingCost: safeShipping,
     finalTotal: safeShipping !== null ? subtotal + safeShipping : null,
     productionDate: sanitizeDateString(productionDate),
+    productionDone: false,
+    productionDoneAt: null,
     deliveryDate: sanitizeDateString(deliveryDate),
     deliveryTime: String(deliveryTime || '').trim(),
     deliveryMethod: DELIVERY_METHODS.some((m) => m.key === deliveryMethod)
@@ -533,6 +535,16 @@ export function updateOrderAdmin(folio, patch) {
       patch.productionDate !== undefined
         ? sanitizeDateString(patch.productionDate)
         : current.productionDate || '',
+    productionDone:
+      patch.productionDone !== undefined
+        ? Boolean(patch.productionDone)
+        : Boolean(current.productionDone),
+    productionDoneAt:
+      patch.productionDone !== undefined
+        ? patch.productionDone
+          ? new Date().toISOString()
+          : null
+        : current.productionDoneAt || null,
     deliveryDate:
       patch.deliveryDate !== undefined
         ? sanitizeDateString(patch.deliveryDate)
@@ -1392,7 +1404,9 @@ export function getDashboardStats() {
 
   const scheduledDeliveriesCount = orders.filter(
     (o) =>
-      (o.deliveryDate || o.productionDate || o.customer?.requestedDate) &&
+      (o.deliveryDate ||
+        (o.productionDate && !o.productionDone) ||
+        o.customer?.requestedDate) &&
       o.status !== ORDER_STATUS_KEYS.DELIVERED
   ).length;
 
