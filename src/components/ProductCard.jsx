@@ -84,7 +84,11 @@ export function ProductCard({
       : formatCurrency(minPrice);
 
   return (
-    <article className={`product-card product-card--shape-${shape}`}>
+    <article
+      className={`product-card product-card--shape-${shape}${
+        !isAvailable ? ' product-card--sold-out' : ''
+      }`}
+    >
       <button
         type="button"
         className="product-card__media"
@@ -106,6 +110,11 @@ export function ProductCard({
               className="media-placeholder__mark"
             />
           </div>
+        )}
+        {!isAvailable && (
+          <span className="sold-out-ribbon" aria-hidden="true">
+            Agotado
+          </span>
         )}
         <div className="product-card__badges">
           <span

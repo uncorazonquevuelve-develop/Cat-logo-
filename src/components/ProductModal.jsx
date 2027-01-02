@@ -415,7 +415,11 @@ export function ProductModal({
 
         <div className="product-modal__grid">
           <div className="product-modal__gallery">
-            <div className="product-modal__media">
+            <div
+              className={`product-modal__media${
+                !canOrderCurrent ? ' product-modal__media--sold-out' : ''
+              }`}
+            >
               {activePhoto ? (
                 <img
                   src={resolvePublicUrl(activePhoto)}
@@ -429,6 +433,12 @@ export function ProductModal({
                     className="media-placeholder__mark"
                   />
                 </div>
+              )}
+
+              {!canOrderCurrent && (
+                <span className="sold-out-ribbon" aria-hidden="true">
+                  Agotado
+                </span>
               )}
 
               {gallery.length > 1 && (
